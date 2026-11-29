@@ -3608,6 +3608,16 @@ fun TexnoTelekomApp(
                                 Text("25.11.2025", color = Color.White, fontSize = 14.sp)
                             }
                         }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF17243A))
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("TƏTBİQİN YARADICISI", color = Color(0xFFFFD36A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("MR_R3HB3R", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
                         TexnoTelekomLogo(size = 116.dp)
                         Text("TEXNOLOGİYANIN ÜNVANI!", color = Color(0xFFFFD36A), fontSize = 20.sp, fontWeight = FontWeight.Black)
                         Text("Xoş gəlmisiniz! TEXNO-TELEKOM müasir texnologiyaları, rəqəmsal yenilikləri və faydalı tətbiqləri bir araya gətirən xüsusi platformadır.", color = Color.White, fontSize = 15.sp, lineHeight = 23.sp)
