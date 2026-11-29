@@ -131,8 +131,17 @@ service cloud.firestore {
         && request.resource.data.nickname.size() >= 2
         && request.resource.data.nickname.size() <= 24
         && request.resource.data.text is string
-        && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 1000
+        && (request.resource.data.text.size() > 0
+          || (request.resource.data.image_url is string && request.resource.data.image_url.size() > 0)
+          || (request.resource.data.video_url is string && request.resource.data.video_url.size() > 0)
+          || (request.resource.data.audio_url is string && request.resource.data.audio_url.size() > 0))
+        && (!("image_url" in request.resource.data) || (request.resource.data.image_url is string && request.resource.data.image_url.size() <= 2000))
+        && (!("video_url" in request.resource.data) || (request.resource.data.video_url is string && request.resource.data.video_url.size() <= 2000))
+        && (!("audio_url" in request.resource.data) || (request.resource.data.audio_url is string && request.resource.data.audio_url.size() <= 2000))
+        && (!("reply_to_id" in request.resource.data) || (request.resource.data.reply_to_id is string && request.resource.data.reply_to_id.size() <= 128))
+        && (!("reply_to_nickname" in request.resource.data) || (request.resource.data.reply_to_nickname is string && request.resource.data.reply_to_nickname.size() <= 24))
+        && (!("reply_to_text" in request.resource.data) || (request.resource.data.reply_to_text is string && request.resource.data.reply_to_text.size() <= 180))
         && request.resource.data.created_at is timestamp;
       allow update: if false;
       allow delete: if request.auth != null
