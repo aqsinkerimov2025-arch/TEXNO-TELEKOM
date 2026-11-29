@@ -27,7 +27,9 @@ service cloud.firestore {
         && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
     }
     match /admin_feedback/{messageId} {
-      allow read, create: if request.auth != null;
+      allow read: if request.auth != null
+        && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
+      allow create: if request.auth != null;
       allow delete: if request.auth != null
         && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
       allow update: if false;
