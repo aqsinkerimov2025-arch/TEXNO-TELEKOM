@@ -19,6 +19,7 @@ on:
       - 'app/**'
       - '*.gradle.kts'
       - 'gradle.properties'
+      - 'firestore.rules'
       - '.github/workflows/android-apk.yml'
 permissions:
   contents: write
