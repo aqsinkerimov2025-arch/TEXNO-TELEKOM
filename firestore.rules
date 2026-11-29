@@ -125,7 +125,7 @@ service cloud.firestore {
       allow create: if request.auth != null
         && !exists(/databases/$(database)/documents/blocked_accounts/$(request.auth.uid))
         && !exists(/databases/$(database)/documents/group_removed_users/$(request.auth.uid))
-        && request.resource.data.keys().hasOnly(["uid", "nickname", "text", "created_at"])
+        && request.resource.data.keys().hasOnly(["uid", "nickname", "text", "image_url", "video_url", "audio_url", "created_at", "reply_to_id", "reply_to_nickname", "reply_to_text"])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() >= 2
