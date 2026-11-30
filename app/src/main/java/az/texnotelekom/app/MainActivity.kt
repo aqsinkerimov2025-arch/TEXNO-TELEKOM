@@ -933,6 +933,130 @@ data class ChannelMessage(val id: String, val title: String, val body: String, v
 data class GroupChatMessage(val id: String, val uid: String, val nickname: String, val text: String, val imageUrl: String, val audioUrl: String, val videoUrl: String = "", val createdAt: Long, val replyToId: String = "", val replyToNickname: String = "", val replyToText: String = "")
 
 
+private data class ProgramReview(
+    val id: String,
+    val uid: String,
+    val nickname: String,
+    val text: String,
+    val createdAt: Long
+)
+
+@Composable
+private fun ProgramReviewsSection(programId: String, programName: String) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val user = FirebaseAuth.getInstance().currentUser
+    val context = LocalContext.current
+    var reviews by remember(programId) { mutableStateOf<List<ProgramReview>>(emptyList()) }
+    var draft by remember(programId) { mutableStateOf("") }
+    var status by remember(programId) { mutableStateOf("") }
+    var sending by remember(programId) { mutableStateOf(false) }
+
+    DisposableEffect(programId) {
+        val registration = db.collection("program_reviews")
+            .whereEqualTo("program_id", programId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    status = "Rəylər yüklənmədi: ${error.localizedMessage}"
+                } else {
+                    reviews = snapshot?.documents.orEmpty().map { doc ->
+                        ProgramReview(
+                            doc.id,
+                            doc.getString("uid").orEmpty(),
+                            doc.getString("nickname").orEmpty().ifBlank { "İstifadəçi" },
+                            doc.getString("text").orEmpty(),
+                            doc.getTimestamp("created_at")?.toDate()?.time ?: 0L
+                        )
+                    }.sortedByDescending { it.createdAt }
+                }
+            }
+        onDispose { registration.remove() }
+    }
+
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("💬 RƏYLƏR VƏ ŞƏRHLƏR (${reviews.size})", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        if (user == null) {
+            Text("Rəy yazmaq üçün hesaba daxil olun.", color = Color(0xFFCBD6EB), fontSize = 12.sp)
+        } else {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { if (it.length <= 1000) draft = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("${programName} haqqında fikrini yaz...") },
+                minLines = 2,
+                maxLines = 4
+            )
+            Button(
+                onClick = {
+                    val text = draft.trim()
+                    if (text.isBlank() || sending) return@Button
+                    sending = true
+                    val prefsName = context.getSharedPreferences("texno_admin_login", Context.MODE_PRIVATE)
+                        .getString("username", "").orEmpty()
+                    val nickname = user.displayName?.takeIf { it.isNotBlank() }
+                        ?: prefsName.takeIf { it.isNotBlank() }
+                        ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+                        ?: "İstifadəçi"
+                    db.collection("program_reviews").add(hashMapOf(
+                        "program_id" to programId,
+                        "program_name" to programName,
+                        "uid" to user.uid,
+                        "nickname" to nickname,
+                        "text" to text,
+                        "created_at" to FieldValue.serverTimestamp()
+                    )).addOnSuccessListener {
+                        draft = ""
+                        status = "Rəyin yayımlandı."
+                        sending = false
+                    }.addOnFailureListener {
+                        status = "Rəy göndərilmədi: ${it.localizedMessage}"
+                        sending = false
+                    }
+                },
+                enabled = draft.isNotBlank() && !sending,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (sending) "GÖNDƏRİLİR..." else "RƏYİ GÖNDƏR") }
+        }
+        if (reviews.isEmpty()) {
+            Text("Bu proqram üçün hələ rəy yazılmayıb. İlk rəyi sən yaz!", color = Color(0xFF9FB0CC), fontSize = 12.sp)
+        } else {
+            reviews.take(30).forEach { review ->
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(Color(0xFF0B1527), RoundedCornerShape(12.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(review.nickname, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        if (review.createdAt > 0L) {
+                            Text(
+                                java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale("az"))
+                                    .format(java.util.Date(review.createdAt)),
+                                color = Color(0xFF8FA3C7), fontSize = 10.sp
+                            )
+                        }
+                    }
+                    Text(review.text, color = Color(0xFFE2E8F0), fontSize = 13.sp, lineHeight = 19.sp)
+                    if (user?.uid == review.uid || user?.uid == ADMIN_UID) {
+                        TextButton(
+                            onClick = {
+                                db.collection("program_reviews").document(review.id).delete()
+                                    .addOnSuccessListener { status = "Rəy silindi." }
+                                    .addOnFailureListener { status = "Rəy silinmədi: ${it.localizedMessage}" }
+                            },
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("RƏYİ SİL", color = Color(0xFFFF8888), fontSize = 11.sp) }
+                    }
+                }
+            }
+        }
+        if (status.isNotBlank()) Text(status, color = Color(0xFFFFD36A), fontSize = 11.sp)
+    }
+}
+
 @Composable
 private fun ProgramIcon(value: String, description: String, size: Int) {
     if (value.startsWith("b64:")) {
@@ -4157,6 +4281,7 @@ fun TexnoTelekomApp(
                                     }
                                 }
                                 if (app.description.isNotBlank()) Text(app.description, color = Color(0xFFCBD6EB), fontSize = 14.sp, lineHeight = 20.sp)
+                                ProgramReviewsSection(programId = app.id, programName = app.name)
                                 Button(
                                     onClick = {
                                         if (app.downloadUrl.isBlank()) {
