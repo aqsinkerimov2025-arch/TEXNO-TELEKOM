@@ -4121,7 +4121,16 @@ fun TexnoTelekomApp(
                                     val deleteId = pendingDeleteProgramId
                                     if (deleteId != null) {
                                         db.collection("programs").document(deleteId).delete()
-                                            .addOnSuccessListener { message = "Proqram silindi." }
+                                            .addOnSuccessListener {
+                                                db.collection("app_notifications").whereEqualTo("program_id", deleteId).get()
+                                                    .addOnSuccessListener { noticeSnap ->
+                                                        val batch = db.batch()
+                                                        noticeSnap.documents.forEach { batch.delete(it.reference) }
+                                                        batch.commit().addOnSuccessListener { message = "Proqram və ona aid bildirişlər silindi." }
+                                                            .addOnFailureListener { error = "Bildirişlər silinmədi: ${it.localizedMessage}" }
+                                                    }
+                                                    .addOnFailureListener { error = "Bildirişlər yoxlanmadı: ${it.localizedMessage}" }
+                                            }
                                             .addOnFailureListener { error = "Proqram silinmədi: ${it.localizedMessage}" }
                                     }
                                     pendingDeleteProgramId = null
@@ -5462,7 +5471,16 @@ private fun AdminProgramArchivePanel(onEdit: (ArchivedProgram) -> Unit) {
                     db.collection("programs").document(item.id).delete()
                         .addOnSuccessListener {
                             db.collection("admin_program_archive").document(item.id).delete()
-                                .addOnSuccessListener { status = "Proqram silindi."; deleting = null }
+                                .addOnSuccessListener {
+                                    db.collection("app_notifications").whereEqualTo("program_id", item.id).get()
+                                        .addOnSuccessListener { noticeSnap ->
+                                            val batch = db.batch()
+                                            noticeSnap.documents.forEach { batch.delete(it.reference) }
+                                            batch.commit().addOnSuccessListener { status = "Proqram, arxiv və bildirişləri silindi."; deleting = null }
+                                                .addOnFailureListener { status = "Bildirişlər silinmədi: ${it.localizedMessage}" }
+                                        }
+                                        .addOnFailureListener { status = "Bildirişlər yoxlanmadı: ${it.localizedMessage}" }
+                                }
                                 .addOnFailureListener { status = "Arxivdən silinmədi: ${it.localizedMessage}" }
                         }
                         .addOnFailureListener { status = "Proqram silinmədi: ${it.localizedMessage}" }
