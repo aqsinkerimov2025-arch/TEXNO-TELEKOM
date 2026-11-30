@@ -1097,6 +1097,41 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
 
 
 
+
+@Composable
+private fun AdminReviewInboxHomeCard(onClick: () -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    var unreadCount by remember { mutableIntStateOf(0) }
+    DisposableEffect(Unit) {
+        var programCount = 0
+        var infoCount = 0
+        fun updateCount() { unreadCount = programCount + infoCount }
+        val a = db.collection("program_reviews").addSnapshotListener { snap, _ ->
+            programCount = snap?.documents.orEmpty().count { it.getBoolean("admin_read") == false }
+            updateCount()
+        }
+        val b = db.collection("phone_info_reviews").addSnapshotListener { snap, _ ->
+            infoCount = snap?.documents.orEmpty().count { it.getBoolean("admin_read") == false }
+            updateCount()
+        }
+        onDispose { a.remove(); b.remove() }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF17345B))
+    ) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("✉️", fontSize = 27.sp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("RƏYLƏR VƏ MESAJLAR", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(if (unreadCount == 0) "Yeni mesaj yoxdur" else "$unreadCount oxunmamış mesaj", color = Color(0xFFFFD36A), fontSize = 13.sp)
+            }
+            Text("›", color = Color.White, fontSize = 30.sp)
+        }
+    }
+}
+
 private data class AdminReviewInboxItem(
     val id: String, val collection: String, val category: String, val title: String,
     val nickname: String, val text: String, val createdAt: Long, val adminReply: String
@@ -3050,6 +3085,7 @@ fun TexnoTelekomApp(
     var appUpdateBody by remember { mutableStateOf("") }
     var appUpdateType by remember { mutableStateOf("app_feature") }
     var showPhoneInfoFeed by remember { mutableStateOf(false) }
+    var showAdminReviewInbox by remember { mutableStateOf(false) }
     var selectedPhoneInfoId by remember { mutableStateOf<String?>(null) }
     val texnoInfoLogo = remember {
         BitmapFactory.decodeResource(context.resources, R.drawable.texno_telekom_program_logo).asImageBitmap()
@@ -3066,12 +3102,13 @@ fun TexnoTelekomApp(
 
     var notificationProgramId by remember { mutableStateOf<String?>(null) }
     val notificationItemBringIntoView = remember { BringIntoViewRequester() }
-    BackHandler(enabled = showPhoneInfoFeed || showPhoneInfo || showAppUpdates || showPrograms || showProgramArchive || showGames || showFeedback || showAbout || showSecurity || showSettings) {
+    BackHandler(enabled = showAdminReviewInbox || showPhoneInfoFeed || showAppUpdates || showPrograms || showProgramArchive || showGames || showFeedback || showAbout || showSecurity || showSettings) {
         // Arxivdən geri çıxanda PROQRAMLAR bölməsində qal.
         if (showProgramArchive) {
             showProgramArchive = false
         } else {
         // Android/system back from any home-card destination returns directly to home.
+        showAdminReviewInbox = false
         showPhoneInfoFeed = false
         selectedPhoneInfoId = null
         showPhoneInfo = false
@@ -4524,7 +4561,15 @@ fun TexnoTelekomApp(
             }
         }
         Column(Modifier.fillMaxSize()) {
-            if (showPhoneInfoFeed) {
+            if (showAdminReviewInbox && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showAdminReviewInbox = false }.padding(end = 14.dp))
+                        Text("RƏYLƏR VƏ MESAJLAR", color = Color(0xFFFFD36A), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    }
+                    AdminReviewInbox()
+                }
+            } else if (showPhoneInfoFeed) {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 16.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showPhoneInfoFeed = false }.padding(end = 14.dp))
@@ -5016,11 +5061,6 @@ fun TexnoTelekomApp(
                                 }
                             }
                             if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
-                                Card(Modifier.fillMaxWidth().clickable { adminEntry = "review_inbox" }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
-                                    Text("✉️  Mesajlar — yeni rəylər", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
-                                }
-                            }
-                            if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                                 Card(Modifier.fillMaxWidth().clickable { adminEntry = "program_reviews" }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
                                     Text("💬  Proqram rəylərinin idarə edilməsi", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
                                 }
@@ -5202,6 +5242,9 @@ fun TexnoTelekomApp(
                 }
             } else {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 12.dp).padding(bottom = 28.dp)) {
+                if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                    AdminReviewInboxHomeCard(onClick = { showAdminReviewInbox = true })
+                }
                 if (availableUpdate != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
