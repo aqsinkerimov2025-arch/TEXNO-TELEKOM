@@ -3144,7 +3144,7 @@ fun TexnoTelekomApp(
     BackHandler(enabled = adminOpen && !showGroupManagementAdmin) { adminOpen = false }
     BackHandler(enabled = showGroupManagementAdmin) { showGroupManagementAdmin = false }
     BackHandler(
-        enabled = !showGroupChat && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
+        enabled = !showGroupChat && !showAdminReviewInbox && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
             !showFeedback && !showAbout && !showSecurity && !showSettings && !adminOpen && !showGroupManagementAdmin
     ) {
         when {
