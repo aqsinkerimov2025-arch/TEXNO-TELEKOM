@@ -938,7 +938,8 @@ private data class ProgramReview(
     val uid: String,
     val nickname: String,
     val text: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val adminReply: String = ""
 )
 
 @Composable
@@ -953,7 +954,7 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
     DisposableEffect(programId) {
         val registration = db.collection("program_reviews").whereEqualTo("program_id", programId).addSnapshotListener { snapshot, error ->
             if (error != null) status = "Rəylər yüklənmədi: ${error.localizedMessage}"
-            else reviews = snapshot?.documents.orEmpty().map { d -> ProgramReview(d.id, d.getString("uid").orEmpty(), d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" }, d.getString("text").orEmpty(), d.getTimestamp("created_at")?.toDate()?.time ?: 0L) }.sortedByDescending { it.createdAt }
+            else reviews = snapshot?.documents.orEmpty().map { d -> ProgramReview(d.id, d.getString("uid").orEmpty(), d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" }, d.getString("text").orEmpty(), d.getTimestamp("created_at")?.toDate()?.time ?: 0L, d.getString("admin_reply").orEmpty()) }.sortedByDescending { it.createdAt }
         }
         onDispose { registration.remove() }
     }
@@ -990,6 +991,12 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
                     if (review.createdAt > 0L) Text(java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale("az")).format(java.util.Date(review.createdAt)), color = Color(0xFF8FA3C7), fontSize = 10.sp)
                 }
                 Text(review.text, color = Color(0xFFE2E8F0), fontSize = 13.sp, lineHeight = 19.sp)
+                if (review.adminReply.isNotBlank()) {
+                    Column(Modifier.fillMaxWidth().background(Color(0xFF172B43), RoundedCornerShape(9.dp)).padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("ADMİN CAVABI", color = Color(0xFFFFD36A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(review.adminReply, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                }
                 if (user?.uid == review.uid || user?.uid == ADMIN_UID) TextButton(onClick = { db.collection("program_reviews").document(review.id).delete().addOnSuccessListener { status = "Rəy silindi." }.addOnFailureListener { status = "Rəy silinmədi: ${it.localizedMessage}" } }, contentPadding = PaddingValues(0.dp)) { Text("RƏYİ SİL", color = Color(0xFFFF8888), fontSize = 11.sp) }
             }
         }
@@ -1006,6 +1013,7 @@ private fun ProgramReviewAdminPanel() {
     var banned by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var status by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var replyDrafts by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     fun refresh() {
         if (uid != ADMIN_UID) return
         loading = true
@@ -1030,6 +1038,31 @@ private fun ProgramReviewAdminPanel() {
                 Text(review.nickname, color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Proqram: ${names[review.id].orEmpty()}", color = Color(0xFFFFD36A), fontSize = 11.sp)
                 Text(review.text, color = Color(0xFFE2E8F0), fontSize = 13.sp)
+                if (review.adminReply.isNotBlank()) {
+                    Text("Əvvəlki cavab: ${review.adminReply}", color = Color(0xFF8DDBA5), fontSize = 12.sp)
+                }
+                OutlinedTextField(
+                    value = replyDrafts[review.id] ?: review.adminReply,
+                    onValueChange = { value -> replyDrafts = replyDrafts + (review.id to value.take(1000)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Rəyə cavab yaz") },
+                    minLines = 2,
+                    maxLines = 4
+                )
+                Button(
+                    onClick = {
+                        val reply = (replyDrafts[review.id] ?: review.adminReply).trim()
+                        if (reply.isBlank()) { status = "Cavab mətni boş ola bilməz."; return@Button }
+                        db.collection("program_reviews").document(review.id).update(
+                            mapOf("admin_reply" to reply, "admin_reply_at" to FieldValue.serverTimestamp())
+                        ).addOnSuccessListener {
+                            status = "Rəy cavablandırıldı."
+                            replyDrafts = replyDrafts - review.id
+                            refresh()
+                        }.addOnFailureListener { status = "Cavab göndərilmədi: ${it.localizedMessage}" }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("CAVABI GÖNDƏR") }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { db.collection("program_reviews").document(review.id).delete().addOnSuccessListener { status = "Rəy silindi."; refresh() }.addOnFailureListener { status = "Silinmədi: ${it.localizedMessage}" } }) { Text("RƏYİ SİL", color = Color(0xFFFF8888)) }
                     TextButton(onClick = {
