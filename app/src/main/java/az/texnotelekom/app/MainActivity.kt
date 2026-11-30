@@ -1122,7 +1122,7 @@ private fun AdminReviewInbox() {
             if (error != null) status = "Proqram rəyləri yüklənmədi: ${error.localizedMessage}"
             else {
                 programItems = snap?.documents.orEmpty().mapNotNull { d ->
-                    if (d.getBoolean("admin_read") == true) return@mapNotNull null
+                    if (d.getBoolean("admin_read") != false) return@mapNotNull null
                     AdminReviewInboxItem(d.id, "program_reviews", "PROQRAMLAR",
                         d.getString("program_name").orEmpty().ifBlank { "Proqram" },
                         d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" },
@@ -1208,7 +1208,7 @@ private fun AdminReviewInbox() {
 }
 
 private data class PhoneInfoReview(
-    val id: String, val uid: String, val nickname: String, val text: String, val createdAt: Long
+    val id: String, val uid: String, val nickname: String, val text: String, val createdAt: Long, val adminReply: String
 )
 
 @Composable
@@ -1231,7 +1231,8 @@ private fun PhoneInfoReviewsSection(infoId: String, infoTitle: String) {
                     PhoneInfoReview(d.id, d.getString("uid").orEmpty(),
                         d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" },
                         d.getString("text").orEmpty(),
-                        d.getTimestamp("created_at")?.toDate()?.time ?: 0L)
+                        d.getTimestamp("created_at")?.toDate()?.time ?: 0L,
+                        d.getString("admin_reply").orEmpty())
                 }.sortedByDescending { it.createdAt }
             }
         onDispose { registration.remove() }
@@ -1293,6 +1294,7 @@ private fun PhoneInfoReviewsSection(infoId: String, infoTitle: String) {
                         color = Color(0xFF8FA3C7), fontSize = 10.sp)
                 }
                 Text(review.text, color = Color(0xFFE2E8F0), fontSize = 13.sp, lineHeight = 19.sp)
+                if (review.adminReply.isNotBlank()) Text("ADMİN CAVABI: ${review.adminReply}", color = Color(0xFFFFD36A), fontSize = 12.sp, lineHeight = 17.sp)
                 if (user?.uid == review.uid || isAdmin) {
                     TextButton(onClick = {
                         db.collection("phone_info_reviews").document(review.id).delete()
