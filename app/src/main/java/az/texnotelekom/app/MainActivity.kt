@@ -3987,7 +3987,7 @@ fun TexnoTelekomApp(
                         Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showPhoneInfoFeed = false }.padding(end = 14.dp))
                         Text("TEXNO-MƏLUMAT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     }
-                    if (phoneInfos.isEmpty()) Text("Hələ TEXNO-MƏLUMAT paylaşılmayıb.", color = Color(0xFFCBD6EB), modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {\n                        AdminPhoneInfoFolders(phoneInfos)\n                    }\n                    if (phoneInfos.isEmpty()) Text("Hələ TEXNO-MƏLUMAT paylaşılmayıb.", color = Color(0xFFCBD6EB), modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     if (pendingDeletePhoneInfoId != null && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                         AlertDialog(
                             onDismissRequest = { pendingDeletePhoneInfoId = null; pendingDeletePhoneInfoTitle = "" },
@@ -5302,6 +5302,41 @@ private data class ArchivedProgram(
 )
 
 @Composable
+@Composable
+private fun AdminPhoneInfoFolders(phoneInfos: List<PhoneInfo>) {
+    if (FirebaseAuth.getInstance().currentUser?.uid != ADMIN_UID) return
+    var selectedFolder by remember { mutableStateOf<String?>(null) }
+    val folders = phoneInfos.groupBy { it.title.trim().ifBlank { "Adsız məlumat" } }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF17243B)), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("📁 MƏLUMAT QOVLUQLARI", color = Color(0xFFFFD36A), fontWeight = FontWeight.Black, fontSize = 16.sp)
+            Text("Paylaşımlar başlıqlarına görə avtomatik qruplaşdırılır. Bu bölməni yalnız admin görür.", color = Color(0xFFCBD6EB), fontSize = 12.sp)
+            if (selectedFolder == null) {
+                if (folders.isEmpty()) Text("Hələ qovluq yoxdur.", color = Color.LightGray, fontSize = 12.sp)
+                folders.forEach { (name, entries) ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF0D1729)).clickable { selectedFolder = name }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("📂", fontSize = 25.sp)
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(name, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(entries.size.toString() + " paylaşım", color = Color(0xFFB8C5DC), fontSize = 11.sp)
+                        }
+                        Text("›", color = Color.White, fontSize = 24.sp)
+                    }
+                }
+            } else {
+                TextButton(onClick = { selectedFolder = null }) { Text("‹ Bütün qovluqlar") }
+                Text(selectedFolder.orEmpty(), color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
+                folders[selectedFolder].orEmpty().forEach { item ->
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFF0D1729)).padding(10.dp)) {
+                        Text(item.title, color = Color.White, fontWeight = FontWeight.Bold)
+                        if (item.body.isNotBlank()) Text(item.body, color = Color(0xFFCBD6EB), fontSize = 12.sp, maxLines = 3)
+                    }
+                }
+            }
+        }
+    }
+}
+
 private fun AdminProgramArchivePanel(onEdit: (ArchivedProgram) -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
