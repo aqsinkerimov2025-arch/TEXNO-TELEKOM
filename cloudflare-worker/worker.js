@@ -195,6 +195,61 @@ async function runPush(env) {
   return { initialized: false, sent };
 }
 
+
+async function notifyAdminOfProgramReview(env, claims, reviewId) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT) throw new Error("Missing FIREBASE_SERVICE_ACCOUNT secret");
+  const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+  const accessToken = await googleAccessToken(serviceAccount);
+
+  const review = await firestoreRequest("program_reviews/" + encodeURIComponent(reviewId), accessToken);
+  const fields = review.fields || {};
+  const reviewerUid = fromValue(fields.uid);
+  if (!reviewerUid || reviewerUid !== claims.sub) {
+    throw new Error("Review does not belong to the authenticated user");
+  }
+
+  const adminTokenDoc = await firestoreRequest(
+    "admin_push_tokens/FflCErahavNIb8ZXsvHIyrxZYZH3",
+    accessToken
+  );
+  const adminToken = fromValue(adminTokenDoc.fields?.token);
+  if (!adminToken) return { sent: false, reason: "admin_token_not_registered" };
+
+  const nickname = (fromValue(fields.nickname) || "İstifadəçi").slice(0, 40);
+  const programName = (fromValue(fields.program_name) || "proqrama").slice(0, 80);
+  const message = {
+    message: {
+      token: adminToken,
+      notification: {
+        title: "TEXNO-TELEKOM • Yeni proqram rəyi",
+        body: nickname + " — " + programName + " proqramına yeni rəy yazdı."
+      },
+      data: {
+        type: "program_review",
+        content_type: "program_review",
+        open_program_reviews: "true",
+        review_id: reviewId,
+        program_id: fromValue(fields.program_id) || ""
+      },
+      android: {
+        priority: "HIGH",
+        notification: { channel_id: "texno_updates", sound: "default" }
+      }
+    }
+  };
+  const response = await fetch(
+    "https://fcm.googleapis.com/v1/projects/" + PROJECT_ID + "/messages:send",
+    {
+      method: "POST",
+      headers: { authorization: "Bearer " + accessToken, "content-type": "application/json" },
+      body: JSON.stringify(message)
+    }
+  );
+  const result = await response.json();
+  if (!response.ok) throw new Error("Review notification send failed: " + JSON.stringify(result));
+  return { sent: true };
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "GET") {
@@ -204,7 +259,13 @@ export default {
     try {
       const payload = await request.json();
       if (typeof payload.idToken !== "string") return new Response("Unauthorized", { status: 401 });
-      await verifyFirebaseIdToken(payload.idToken);
+      const claims = await verifyFirebaseIdToken(payload.idToken);
+      if (payload.action === "notify_program_review") {
+        const reviewId = typeof payload.reviewId === "string" ? payload.reviewId.trim() : "";
+        if (!reviewId || reviewId.length > 128) return Response.json({ ok: false, error: "Invalid review ID" }, { status: 400 });
+        const result = await notifyAdminOfProgramReview(env, claims, reviewId);
+        return Response.json({ ok: true, ...result });
+      }
       const releaseSync = await syncLatestAppRelease(env);
       const result = await runPush(env);
       result.releaseSync = releaseSync;
