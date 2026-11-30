@@ -36,6 +36,11 @@ class TexnoFirebaseMessagingService : FirebaseMessagingService() {
             }
             putExtra("notification_content_type", contentType)
             putExtra("open_admin_feedback", false)
+            val infoId = data["info_id"].orEmpty()
+            if (infoId.isNotBlank() && data["type"] == "phone_info_review") {
+                putExtra("notification_info_id", infoId)
+                putExtra("notification_content_type", "phone_info_review")
+            }
             if (data["open_program_reviews"] == "true") {
                 putExtra("open_program_reviews", true)
                 putExtra("review_id", data["review_id"].orEmpty())
