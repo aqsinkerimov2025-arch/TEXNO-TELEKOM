@@ -3987,7 +3987,8 @@ fun TexnoTelekomApp(
                         Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showPhoneInfoFeed = false }.padding(end = 14.dp))
                         Text("TEXNO-MƏLUMAT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     }
-                    if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {\n                        AdminPhoneInfoFolders(phoneInfos)\n                    }\n                    if (phoneInfos.isEmpty()) Text("Hələ TEXNO-MƏLUMAT paylaşılmayıb.", color = Color(0xFFCBD6EB), modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                        AdminPhoneInfoFolders(phoneInfos)\n                    }\n                    if (phoneInfos.isEmpty()) Text("Hələ TEXNO-MƏLUMAT paylaşılmayıb.", color = Color(0xFFCBD6EB), modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     if (pendingDeletePhoneInfoId != null && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                         AlertDialog(
                             onDismissRequest = { pendingDeletePhoneInfoId = null; pendingDeletePhoneInfoTitle = "" },
@@ -5301,7 +5302,6 @@ private data class ArchivedProgram(
     val fileSize: String, val iconUrl: String
 )
 
-@Composable
 @Composable
 private fun AdminPhoneInfoFolders(phoneInfos: List<PhoneInfo>) {
     if (FirebaseAuth.getInstance().currentUser?.uid != ADMIN_UID) return
