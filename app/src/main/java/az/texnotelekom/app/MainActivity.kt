@@ -945,115 +945,123 @@ private data class ProgramReview(
 private fun ProgramReviewsSection(programId: String, programName: String) {
     val db = remember { FirebaseFirestore.getInstance() }
     val user = FirebaseAuth.getInstance().currentUser
-    val context = LocalContext.current
     var reviews by remember(programId) { mutableStateOf<List<ProgramReview>>(emptyList()) }
     var draft by remember(programId) { mutableStateOf("") }
     var status by remember(programId) { mutableStateOf("") }
     var sending by remember(programId) { mutableStateOf(false) }
-
+    var reviewBanned by remember(user?.uid) { mutableStateOf(false) }
     DisposableEffect(programId) {
-        val registration = db.collection("program_reviews")
-            .whereEqualTo("program_id", programId)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    status = "Rəylər yüklənmədi: ${error.localizedMessage}"
-                } else {
-                    reviews = snapshot?.documents.orEmpty().map { doc ->
-                        ProgramReview(
-                            doc.id,
-                            doc.getString("uid").orEmpty(),
-                            doc.getString("nickname").orEmpty().ifBlank { "İstifadəçi" },
-                            doc.getString("text").orEmpty(),
-                            doc.getTimestamp("created_at")?.toDate()?.time ?: 0L
-                        )
-                    }.sortedByDescending { it.createdAt }
-                }
-            }
+        val registration = db.collection("program_reviews").whereEqualTo("program_id", programId).addSnapshotListener { snapshot, error ->
+            if (error != null) status = "Rəylər yüklənmədi: ${error.localizedMessage}"
+            else reviews = snapshot?.documents.orEmpty().map { d -> ProgramReview(d.id, d.getString("uid").orEmpty(), d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" }, d.getString("text").orEmpty(), d.getTimestamp("created_at")?.toDate()?.time ?: 0L) }.sortedByDescending { it.createdAt }
+        }
         onDispose { registration.remove() }
     }
-
-    Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text("💬 RƏYLƏR VƏ ŞƏRHLƏR (${reviews.size})", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        if (user == null) {
-            Text("Rəy yazmaq üçün hesaba daxil olun.", color = Color(0xFFCBD6EB), fontSize = 12.sp)
-        } else {
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { if (it.length <= 1000) draft = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("${programName} haqqında fikrini yaz...") },
-                minLines = 2,
-                maxLines = 4
-            )
-            Button(
-                onClick = {
-                    val text = draft.trim()
-                    if (text.isBlank() || sending) return@Button
-                    sending = true
-                    val prefsName = context.getSharedPreferences("texno_admin_login", Context.MODE_PRIVATE)
-                        .getString("username", "").orEmpty()
-                    val nickname = user.displayName?.takeIf { it.isNotBlank() }
-                        ?: prefsName.takeIf { it.isNotBlank() }
-                        ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
-                        ?: "İstifadəçi"
-                    db.collection("program_reviews").add(hashMapOf(
-                        "program_id" to programId,
-                        "program_name" to programName,
-                        "uid" to user.uid,
-                        "nickname" to nickname,
-                        "text" to text,
-                        "created_at" to FieldValue.serverTimestamp()
-                    )).addOnSuccessListener {
-                        draft = ""
-                        status = "Rəyin yayımlandı."
-                        sending = false
-                    }.addOnFailureListener {
-                        status = "Rəy göndərilmədi: ${it.localizedMessage}"
-                        sending = false
-                    }
-                },
-                enabled = draft.isNotBlank() && !sending,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (sending) "GÖNDƏRİLİR..." else "RƏYİ GÖNDƏR") }
+    DisposableEffect(user?.uid) {
+        val currentUid = user?.uid
+        if (currentUid == null) onDispose { } else {
+            val registration = db.collection("program_review_bans").document(currentUid).addSnapshotListener { doc, _ -> reviewBanned = doc?.exists() == true }
+            onDispose { registration.remove() }
         }
-        if (reviews.isEmpty()) {
-            Text("Bu proqram üçün hələ rəy yazılmayıb. İlk rəyi sən yaz!", color = Color(0xFF9FB0CC), fontSize = 12.sp)
-        } else {
-            reviews.take(30).forEach { review ->
-                Column(
-                    Modifier.fillMaxWidth()
-                        .background(Color(0xFF0B1527), RoundedCornerShape(12.dp))
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(review.nickname, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        if (review.createdAt > 0L) {
-                            Text(
-                                java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale("az"))
-                                    .format(java.util.Date(review.createdAt)),
-                                color = Color(0xFF8FA3C7), fontSize = 10.sp
-                            )
-                        }
-                    }
-                    Text(review.text, color = Color(0xFFE2E8F0), fontSize = 13.sp, lineHeight = 19.sp)
-                    if (user?.uid == review.uid || user?.uid == ADMIN_UID) {
-                        TextButton(
-                            onClick = {
-                                db.collection("program_reviews").document(review.id).delete()
-                                    .addOnSuccessListener { status = "Rəy silindi." }
-                                    .addOnFailureListener { status = "Rəy silinmədi: ${it.localizedMessage}" }
-                            },
-                            contentPadding = PaddingValues(0.dp)
-                        ) { Text("RƏYİ SİL", color = Color(0xFFFF8888), fontSize = 11.sp) }
-                    }
+    }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("💬 RƏYLƏR VƏ ŞƏRHLƏR (${reviews.size})", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        if (user == null) Text("Rəy yazmaq üçün hesaba daxil olun.", color = Color(0xFFCBD6EB), fontSize = 12.sp)
+        else if (reviewBanned) Text("Rəy yazmaq hüququnuz məhdudlaşdırılıb.", color = Color(0xFFFF9999), fontSize = 12.sp)
+        else {
+            OutlinedTextField(draft, { if (it.length <= 1000) draft = it }, Modifier.fillMaxWidth(), placeholder = { Text("${programName} haqqında fikrini yaz...") }, minLines = 2, maxLines = 4)
+            Button(onClick = {
+                val reviewText = draft.trim()
+                if (reviewText.isBlank() || sending) return@Button
+                sending = true
+                db.collection("group_presence").document(user.uid).get().addOnSuccessListener { profile ->
+                    val nickname = profile.getString("nickname")?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi"
+                    db.collection("program_reviews").add(hashMapOf("program_id" to programId, "program_name" to programName, "uid" to user.uid, "nickname" to nickname, "text" to reviewText, "created_at" to FieldValue.serverTimestamp()))
+                        .addOnSuccessListener { draft = ""; status = "Rəyin yayımlandı."; sending = false }
+                        .addOnFailureListener { status = "Rəy göndərilmədi. Rəy yazmaq hüququnuz məhdudlaşdırılmış ola bilər."; sending = false }
+                }.addOnFailureListener { status = "Qrup istifadəçi adı alınmadı: ${it.localizedMessage}"; sending = false }
+            }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth()) { Text(if (sending) "GÖNDƏRİLİR..." else "RƏYİ GÖNDƏR") }
+        }
+        if (reviews.isEmpty()) Text("Bu proqram üçün hələ rəy yazılmayıb. İlk rəyi sən yaz!", color = Color(0xFF9FB0CC), fontSize = 12.sp)
+        else reviews.take(30).forEach { review ->
+            Column(Modifier.fillMaxWidth().background(Color(0xFF0B1527), RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(review.nickname, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (review.createdAt > 0L) Text(java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale("az")).format(java.util.Date(review.createdAt)), color = Color(0xFF8FA3C7), fontSize = 10.sp)
                 }
+                Text(review.text, color = Color(0xFFE2E8F0), fontSize = 13.sp, lineHeight = 19.sp)
+                if (user?.uid == review.uid || user?.uid == ADMIN_UID) TextButton(onClick = { db.collection("program_reviews").document(review.id).delete().addOnSuccessListener { status = "Rəy silindi." }.addOnFailureListener { status = "Rəy silinmədi: ${it.localizedMessage}" } }, contentPadding = PaddingValues(0.dp)) { Text("RƏYİ SİL", color = Color(0xFFFF8888), fontSize = 11.sp) }
             }
         }
         if (status.isNotBlank()) Text(status, color = Color(0xFFFFD36A), fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun ProgramReviewAdminPanel() {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+    var reviews by remember { mutableStateOf<List<ProgramReview>>(emptyList()) }
+    var names by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var banned by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var status by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    fun refresh() {
+        if (uid != ADMIN_UID) return
+        loading = true
+        db.collection("program_reviews").get().addOnSuccessListener { snap ->
+            reviews = snap.documents.map { d -> ProgramReview(d.id, d.getString("uid").orEmpty(), d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" }, d.getString("text").orEmpty(), d.getTimestamp("created_at")?.toDate()?.time ?: 0L) }.sortedByDescending { it.createdAt }
+            names = snap.documents.associate { it.id to it.getString("program_name").orEmpty() }
+            loading = false
+        }.addOnFailureListener { loading = false; status = "Rəylər yüklənmədi: ${it.localizedMessage}" }
+    }
+    DisposableEffect(uid) {
+        val registration = db.collection("program_review_bans").addSnapshotListener { snap, error -> if (error == null) banned = snap?.documents.orEmpty().associate { it.id to it.getString("nickname").orEmpty() } }
+        onDispose { registration.remove() }
+    }
+    LaunchedEffect(uid) { refresh() }
+    if (uid != ADMIN_UID) return
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Text("PROQRAM RƏYLƏRİNİN İDARƏ EDİLMƏSİ", color = Color(0xFFFFD36A), fontWeight = FontWeight.Black)
+        Text("İstifadəçini uzaqlaşdıranda əvvəlki rəyləri də silinir. Geri qaytaranda yenidən rəy yaza bilir.", color = Color.LightGray, fontSize = 12.sp)
+        Text("RƏYLƏR: ${reviews.size}  •  MƏHDUDLAŞDIRILANLAR: ${banned.size}", color = Color.White, fontWeight = FontWeight.Bold)
+        reviews.forEach { review ->
+            Column(Modifier.fillMaxWidth().background(Color(0xFF111A2D), RoundedCornerShape(12.dp)).padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(review.nickname, color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Proqram: ${names[review.id].orEmpty()}", color = Color(0xFFFFD36A), fontSize = 11.sp)
+                Text(review.text, color = Color(0xFFE2E8F0), fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { db.collection("program_reviews").document(review.id).delete().addOnSuccessListener { status = "Rəy silindi."; refresh() }.addOnFailureListener { status = "Silinmədi: ${it.localizedMessage}" } }) { Text("RƏYİ SİL", color = Color(0xFFFF8888)) }
+                    TextButton(onClick = {
+                        if (review.uid.isBlank() || review.uid == ADMIN_UID) { status = "Bu istifadəçiyə məhdudiyyət qoyula bilməz."; return@TextButton }
+                        db.collection("program_review_bans").document(review.uid).set(mapOf("uid" to review.uid, "nickname" to review.nickname, "created_by" to uid, "created_at" to FieldValue.serverTimestamp()))
+                            .addOnSuccessListener {
+                                db.collection("program_reviews").whereEqualTo("uid", review.uid).get().addOnSuccessListener { found ->
+                                    val chunks = found.documents.chunked(450)
+                                    fun deleteChunk(i: Int) {
+                                        if (i >= chunks.size) { status = "İstifadəçi rəylərdən uzaqlaşdırıldı, köhnə rəyləri silindi."; refresh(); return }
+                                        val batch = db.batch(); chunks[i].forEach { batch.delete(it.reference) }
+                                        batch.commit().addOnSuccessListener { deleteChunk(i + 1) }.addOnFailureListener { status = "Məhdudiyyət qoyuldu, bəzi köhnə rəylər silinmədi: ${it.localizedMessage}" }
+                                    }
+                                    deleteChunk(0)
+                                }.addOnFailureListener { status = "Məhdudiyyət qoyuldu, rəylər yüklənmədi: ${it.localizedMessage}" }
+                            }.addOnFailureListener { status = "Məhdudlaşdırmaq olmadı: ${it.localizedMessage}" }
+                    }) { Text("RƏYLƏRDƏN UZAQLAŞDIR", color = Color(0xFFFFB36A)) }
+                }
+            }
+        }
+        if (banned.isNotEmpty()) {
+            Text("RƏY YAZMAĞI MƏHDUDLAŞDIRILANLAR", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
+            banned.forEach { (blockedUid, nickname) ->
+                Row(Modifier.fillMaxWidth().background(Color(0xFF202B40), RoundedCornerShape(10.dp)).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(nickname.ifBlank { "İstifadəçi" }, color = Color.White, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { db.collection("program_review_bans").document(blockedUid).delete().addOnSuccessListener { status = "İstifadəçinin rəy yazmaq hüququ bərpa edildi."; refresh() }.addOnFailureListener { status = "Bərpa edilmədi: ${it.localizedMessage}" } }) { Text("GERİ QAYTAR", color = Color(0xFF8DDBA5)) }
+                }
+            }
+        }
+        if (loading) CircularProgressIndicator(color = Color(0xFFFFD36A))
+        OutlinedButton(onClick = { refresh() }, modifier = Modifier.fillMaxWidth()) { Text("RƏYLƏRİ YENİLƏ") }
+        if (status.isNotBlank()) Text(status, color = Color(0xFFFFD36A), fontSize = 12.sp)
     }
 }
 
@@ -4595,6 +4603,11 @@ fun TexnoTelekomApp(
                                     Text("🚫  Tətbiqdən / qrupdan qovulanlar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
                                 }
                             }
+                            if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                                Card(Modifier.fillMaxWidth().clickable { adminEntry = "program_reviews" }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
+                                    Text("💬  Proqram rəylərinin idarə edilməsi", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
+                                }
+                            }
 
                     } else {
                         val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -4606,6 +4619,9 @@ fun TexnoTelekomApp(
                         when (adminEntry) {
                             "moderation" -> {
                                 ModerationAdminPanel()
+                            }
+                            "program_reviews" -> {
+                                ProgramReviewAdminPanel()
                             }
                             "device_blocking" -> {
                                 DeviceBlockAdminPanel(db)
