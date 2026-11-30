@@ -36,8 +36,17 @@ class TexnoFirebaseMessagingService : FirebaseMessagingService() {
             }
             putExtra("notification_content_type", contentType)
             putExtra("open_admin_feedback", false)
+            if (data["open_program_reviews"] == "true") {
+                putExtra("open_program_reviews", true)
+                putExtra("review_id", data["review_id"].orEmpty())
+            }
         }
-        val requestCode = if (programId.isNotBlank()) programId.hashCode() else System.currentTimeMillis().toInt()
+        val reviewId = data["review_id"].orEmpty()
+        val requestCode = when {
+            reviewId.isNotBlank() -> reviewId.hashCode()
+            programId.isNotBlank() -> programId.hashCode()
+            else -> System.currentTimeMillis().toInt()
+        }
         val pendingIntent = PendingIntent.getActivity(
             this, requestCode, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
