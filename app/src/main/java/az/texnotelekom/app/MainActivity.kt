@@ -2542,6 +2542,7 @@ fun TexnoTelekomApp(
     }
     var showGames by remember { mutableStateOf(false) }
     var showPrograms by remember { mutableStateOf(false) }
+    var showProgramArchive by remember { mutableStateOf(false) }
     var adminEntry by remember { mutableStateOf<String?>(null) }
     var showAbout by remember { mutableStateOf(false) }
     var showSecurity by remember { mutableStateOf(false) }
@@ -2551,7 +2552,11 @@ fun TexnoTelekomApp(
 
     var notificationProgramId by remember { mutableStateOf<String?>(null) }
     val notificationItemBringIntoView = remember { BringIntoViewRequester() }
-    BackHandler(enabled = showPhoneInfoFeed || showPhoneInfo || showAppUpdates || showPrograms || showGames || showFeedback || showAbout || showSecurity || showSettings) {
+    BackHandler(enabled = showPhoneInfoFeed || showPhoneInfo || showAppUpdates || showPrograms || showProgramArchive || showGames || showFeedback || showAbout || showSecurity || showSettings) {
+        // Arxivdən geri çıxanda PROQRAMLAR bölməsində qal.
+        if (showProgramArchive) {
+            showProgramArchive = false
+        } else {
         // Android/system back from any home-card destination returns directly to home.
         showPhoneInfoFeed = false
         selectedPhoneInfoId = null
@@ -2566,6 +2571,7 @@ fun TexnoTelekomApp(
         settingsSelected = null
         // Profil daxilində alt bölmədən geri çıxarkən profil tabını saxla.
         if (selectedBottomTab != 4) selectedBottomTab = 0
+        }
     }
     var phoneInfoTitle by remember { mutableStateOf("") }
     var phoneInfoBody by remember { mutableStateOf("") }
@@ -2584,7 +2590,7 @@ fun TexnoTelekomApp(
     BackHandler(enabled = adminOpen && !showGroupManagementAdmin) { adminOpen = false }
     BackHandler(enabled = showGroupManagementAdmin) { showGroupManagementAdmin = false }
     BackHandler(
-        enabled = !showGroupChat && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showGames &&
+        enabled = !showGroupChat && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
             !showFeedback && !showAbout && !showSecurity && !showSettings && !adminOpen && !showGroupManagementAdmin
     ) {
         when {
@@ -4069,10 +4075,12 @@ fun TexnoTelekomApp(
                 val heading = if (showGames) "OYUNLAR" else "PROQRAMLAR"
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 16.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showPrograms = false; showGames = false }.padding(end = 14.dp))
-                        Text(heading, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                        Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable {
+                            if (showProgramArchive) showProgramArchive = false else { showPrograms = false; showGames = false }
+                        }.padding(end = 14.dp))
+                        Text(if (showProgramArchive) "PROQRAM ARXİVİ" else heading, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     }
-                    if (!showGames && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                    if (showProgramArchive && !showGames && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                         AdminProgramArchivePanel { item ->
                             name = item.name
                             category = item.category
@@ -4090,8 +4098,20 @@ fun TexnoTelekomApp(
                             adminEntry = "program"
                         }
                     }
-                    if (listing.isEmpty()) Text(if (showGames) "Hələ oyun əlavə edilməyib." else "Hələ proqram əlavə edilməyib.", color = Color(0xFFCBD6EB), modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    if (pendingDeleteProgramId != null && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                    if (!showProgramArchive && !showGames && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                        Card(Modifier.fillMaxWidth().clickable { showProgramArchive = true }, colors = CardDefaults.cardColors(containerColor = Color(0xFF17243B)), shape = RoundedCornerShape(15.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("📁", fontSize = 27.sp)
+                                Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                                    Text("PROQRAM ARXİVİ", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
+                                    Text("Paylaşdığın fayllar və qovluqlar", color = Color(0xFFCBD6EB), fontSize = 12.sp)
+                                }
+                                Text("›", color = Color.White, fontSize = 25.sp)
+                            }
+                        }
+                    }
+                    if (!showProgramArchive && listing.isEmpty()) Text(if (showGames) "Hələ oyun əlavə edilməyib." else "Hələ proqram əlavə edilməyib.", color = Color(0xFFCBD6EB), modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    if (!showProgramArchive && pendingDeleteProgramId != null && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                         AlertDialog(
                             onDismissRequest = { pendingDeleteProgramId = null; pendingDeleteProgramName = "" },
                             title = { Text("Proqramı sil") },
@@ -4113,7 +4133,7 @@ fun TexnoTelekomApp(
                             }
                         )
                     }
-                    listing.forEach { app ->
+                    if (!showProgramArchive) listing.forEach { app ->
                         Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
