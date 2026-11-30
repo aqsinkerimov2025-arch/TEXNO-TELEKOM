@@ -1040,9 +1040,9 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
                 sending = true
                 db.collection("group_presence").document(user.uid).get().addOnSuccessListener { profile ->
                     val nickname = profile.getString("nickname")?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi"
-                    db.collection("program_reviews").add(hashMapOf("program_id" to programId, "program_name" to programName, "uid" to user.uid, "nickname" to nickname, "text" to reviewText, "created_at" to FieldValue.serverTimestamp()))
+                    db.collection("program_reviews").add(hashMapOf("program_id" to programId, "program_name" to programName, "uid" to user.uid, "nickname" to nickname, "text" to reviewText, "admin_read" to false, "created_at" to FieldValue.serverTimestamp()))
                         .addOnSuccessListener { reviewDocument ->
-                            triggerAdminReviewPush(reviewDocument.id)
+                            // In-app inbox only; no phone push notification.
                             draft = ""
                             status = "Rəyin yayımlandı."
                             sending = false
@@ -1095,6 +1095,117 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
     }
 }
 
+
+
+private data class AdminReviewInboxItem(
+    val id: String, val collection: String, val category: String, val title: String,
+    val nickname: String, val text: String, val createdAt: Long, val adminReply: String
+)
+
+@Composable
+private fun AdminReviewInbox() {
+    val db = remember { FirebaseFirestore.getInstance() }
+    var messages by remember { mutableStateOf<List<AdminReviewInboxItem>>(emptyList()) }
+    var selected by remember { mutableStateOf<AdminReviewInboxItem?>(null) }
+    var reply by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Mesajlar yüklənir...") }
+    var saving by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        var programItems = emptyList<AdminReviewInboxItem>()
+        var infoItems = emptyList<AdminReviewInboxItem>()
+        fun publish() {
+            messages = (programItems + infoItems).sortedByDescending { it.createdAt }
+            status = if (messages.isEmpty()) "Hələ yeni rəy yoxdur." else ""
+        }
+        val programListener = db.collection("program_reviews").addSnapshotListener { snap, error ->
+            if (error != null) status = "Proqram rəyləri yüklənmədi: ${error.localizedMessage}"
+            else {
+                programItems = snap?.documents.orEmpty().mapNotNull { d ->
+                    if (d.getBoolean("admin_read") == true) return@mapNotNull null
+                    AdminReviewInboxItem(d.id, "program_reviews", "PROQRAMLAR",
+                        d.getString("program_name").orEmpty().ifBlank { "Proqram" },
+                        d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" },
+                        d.getString("text").orEmpty(),
+                        d.getTimestamp("created_at")?.toDate()?.time ?: 0L,
+                        d.getString("admin_reply").orEmpty())
+                }
+                publish()
+            }
+        }
+        val infoListener = db.collection("phone_info_reviews").addSnapshotListener { snap, error ->
+            if (error != null) status = "TEXNO-MƏLUMAT rəyləri yüklənmədi: ${error.localizedMessage}"
+            else {
+                infoItems = snap?.documents.orEmpty().mapNotNull { d ->
+                    if (d.getBoolean("admin_read") == true) return@mapNotNull null
+                    AdminReviewInboxItem(d.id, "phone_info_reviews", "TEXNO-MƏLUMAT",
+                        d.getString("info_title").orEmpty().ifBlank { "TEXNO-MƏLUMAT" },
+                        d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" },
+                        d.getString("text").orEmpty(),
+                        d.getTimestamp("created_at")?.toDate()?.time ?: 0L,
+                        d.getString("admin_reply").orEmpty())
+                }
+                publish()
+            }
+        }
+        onDispose { programListener.remove(); infoListener.remove() }
+    }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("YENİ MESAJLAR (${messages.size})", color = Color(0xFFFFD36A), fontWeight = FontWeight.Black, fontSize = 18.sp)
+        Text("Hər rəy ayrıca mesajdır. Bir mesajı oxumaq digər mesajların statusunu dəyişmir.", color = Color(0xFFCBD6EB), fontSize = 12.sp)
+        if (messages.isEmpty()) Text(status, color = Color.LightGray, fontSize = 13.sp)
+        messages.forEach { item ->
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    selected = item
+                    reply = item.adminReply
+                    db.collection(item.collection).document(item.id).update("admin_read", true)
+                        .addOnFailureListener { status = "Oxunma statusu yenilənmədi: ${it.localizedMessage}" }
+                },
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D)),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${item.nickname} — ${item.title}", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(item.category, color = Color(0xFF72B7FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(item.text, color = Color(0xFFCBD6EB), fontSize = 12.sp, maxLines = 2)
+                    }
+                    Text("YENİ  ›", color = Color(0xFFFFD36A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    selected?.let { item ->
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text("${item.nickname} — ${item.title}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(item.category, color = Color(0xFF168BFF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(item.text, color = Color(0xFF263247))
+                    OutlinedTextField(value = reply, onValueChange = { reply = it },
+                        modifier = Modifier.fillMaxWidth(), label = { Text("Rəyə cavab yaz") },
+                        minLines = 2, maxLines = 4)
+                    if (item.adminReply.isNotBlank()) Text("Əvvəlki cavab: ${item.adminReply}", fontSize = 11.sp)
+                    if (status.isNotBlank()) Text(status, color = Color(0xFFB7791F), fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = reply.isNotBlank() && !saving, onClick = {
+                    saving = true
+                    db.collection(item.collection).document(item.id).update(
+                        mapOf("admin_reply" to reply.trim(), "admin_reply_at" to FieldValue.serverTimestamp())
+                    ).addOnSuccessListener { saving = false; status = "Cavab göndərildi."; selected = null }
+                        .addOnFailureListener { saving = false; status = "Cavab göndərilmədi: ${it.localizedMessage}" }
+                }) { Text(if (saving) "GÖNDƏRİLİR..." else "CAVABI GÖNDƏR") }
+            },
+            dismissButton = { TextButton(onClick = { selected = null }) { Text("BAĞLA") } }
+        )
+    }
+}
 
 private data class PhoneInfoReview(
     val id: String, val uid: String, val nickname: String, val text: String, val createdAt: Long
@@ -1161,9 +1272,9 @@ private fun PhoneInfoReviewsSection(infoId: String, infoTitle: String) {
                     val nickname = profile.getString("nickname")?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi"
                     db.collection("phone_info_reviews").add(hashMapOf(
                         "info_id" to infoId, "info_title" to infoTitle, "uid" to user.uid,
-                        "nickname" to nickname, "text" to textValue, "created_at" to FieldValue.serverTimestamp()
+                        "nickname" to nickname, "text" to textValue, "admin_read" to false, "created_at" to FieldValue.serverTimestamp()
                     )).addOnSuccessListener { reviewDoc ->
-                        triggerAdminPhoneInfoReviewPush(reviewDoc.id)
+                        // In-app inbox only; no phone push notification.
                         draft = ""; status = "Rəyin yayımlandı."; sending = false
                     }.addOnFailureListener { status = "Rəy göndərilmədi: ${it.localizedMessage}"; sending = false }
                 }.addOnFailureListener { status = "Qrup adı alınmadı: ${it.localizedMessage}"; sending = false }
@@ -4903,6 +5014,11 @@ fun TexnoTelekomApp(
                                 }
                             }
                             if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                                Card(Modifier.fillMaxWidth().clickable { adminEntry = "review_inbox" }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
+                                    Text("✉️  Mesajlar — yeni rəylər", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
+                                }
+                            }
+                            if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                                 Card(Modifier.fillMaxWidth().clickable { adminEntry = "program_reviews" }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
                                     Text("💬  Proqram rəylərinin idarə edilməsi", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
                                 }
@@ -4919,7 +5035,7 @@ fun TexnoTelekomApp(
                             "moderation" -> {
                                 ModerationAdminPanel()
                             }
-                            "program_reviews" -> {
+                            "review_inbox" -> {\n                                AdminReviewInbox()\n                            }\n                            "program_reviews" -> {
                                 ProgramReviewAdminPanel()
                             }
                             "device_blocking" -> {
