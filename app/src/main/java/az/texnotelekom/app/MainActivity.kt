@@ -1155,6 +1155,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun readNotificationTarget(intent: Intent?): Pair<String, String>? {
+        if (intent?.getBooleanExtra("open_program_reviews", false) == true) return "" to "program_review"
         val type = intent?.getStringExtra("notification_content_type") ?: intent?.getStringExtra("type") ?: "program"
         if (type == "phone_info") return "" to type
         val id = intent?.getStringExtra("notification_program_id")?.takeIf { it.isNotBlank() } ?: return null
@@ -2950,6 +2951,18 @@ fun TexnoTelekomApp(
     }
     LaunchedEffect(notificationTarget, programs.size, games.size) {
         val target = notificationTarget ?: return@LaunchedEffect
+        if (target.second == "program_review") {
+            if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                selectedBottomTab = 3
+                showPrograms = false
+                showGames = false
+                showPhoneInfo = false
+                adminPanelAuthenticated = true
+                adminEntry = "program_reviews"
+            }
+            onNotificationTargetHandled()
+            return@LaunchedEffect
+        }
         if (target.second == "phone_info") {
             showPhoneInfo = true
             showPrograms = false
