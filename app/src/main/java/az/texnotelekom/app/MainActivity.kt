@@ -164,6 +164,37 @@ private fun triggerInstantPush() {
 
 
 
+private fun triggerAdminReviewPush(reviewId: String) {
+    val user = FirebaseAuth.getInstance().currentUser ?: return
+    user.getIdToken(false).addOnSuccessListener { tokenResult ->
+        val idToken = tokenResult.token ?: return@addOnSuccessListener
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(INSTANT_PUSH_WORKER_URL).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 10000
+                    readTimeout = 20000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                val body = JSONObject()
+                    .put("action", "notify_program_review")
+                    .put("reviewId", reviewId)
+                    .put("idToken", idToken)
+                    .toString()
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                stream?.close()
+            } catch (_: Exception) {
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
+    }
+}
+
 private const val ADMIN_EMAIL = "aqsin.kerimov.2025@gmail.com"
 private const val CLOUDINARY_CLOUD = "at4nuvsd"
 private const val CLOUDINARY_PRESET = "texno_telekom_upload"
@@ -978,7 +1009,12 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
                 db.collection("group_presence").document(user.uid).get().addOnSuccessListener { profile ->
                     val nickname = profile.getString("nickname")?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi"
                     db.collection("program_reviews").add(hashMapOf("program_id" to programId, "program_name" to programName, "uid" to user.uid, "nickname" to nickname, "text" to reviewText, "created_at" to FieldValue.serverTimestamp()))
-                        .addOnSuccessListener { draft = ""; status = "Rəyin yayımlandı."; sending = false }
+                        .addOnSuccessListener { reviewDocument ->
+                            triggerAdminReviewPush(reviewDocument.id)
+                            draft = ""
+                            status = "Rəyin yayımlandı."
+                            sending = false
+                        }
                         .addOnFailureListener { status = "Rəy göndərilmədi. Rəy yazmaq hüququnuz məhdudlaşdırılmış ola bilər."; sending = false }
                 }.addOnFailureListener { status = "Qrup istifadəçi adı alınmadı: ${it.localizedMessage}"; sending = false }
             }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth()) { Text(if (sending) "GÖNDƏRİLİR..." else "RƏYİ GÖNDƏR") }
