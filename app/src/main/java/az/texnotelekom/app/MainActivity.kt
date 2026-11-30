@@ -195,6 +195,37 @@ private fun triggerAdminReviewPush(reviewId: String) {
     }
 }
 
+private fun triggerAdminPhoneInfoReviewPush(reviewId: String) {
+    val user = FirebaseAuth.getInstance().currentUser ?: return
+    user.getIdToken(false).addOnSuccessListener { tokenResult ->
+        val idToken = tokenResult.token ?: return@addOnSuccessListener
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(INSTANT_PUSH_WORKER_URL).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 10000
+                    readTimeout = 20000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                val body = JSONObject()
+                    .put("action", "notify_phone_info_review")
+                    .put("reviewId", reviewId)
+                    .put("idToken", idToken)
+                    .toString()
+                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = connection.responseCode
+                val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                stream?.close()
+            } catch (_: Exception) {
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
+    }
+}
+
 private const val ADMIN_EMAIL = "aqsin.kerimov.2025@gmail.com"
 private const val CLOUDINARY_CLOUD = "at4nuvsd"
 private const val CLOUDINARY_PRESET = "texno_telekom_upload"
@@ -1064,6 +1095,141 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
     }
 }
 
+
+private data class PhoneInfoReview(
+    val id: String, val uid: String, val nickname: String, val text: String, val createdAt: Long
+)
+
+@Composable
+private fun PhoneInfoReviewsSection(infoId: String, infoTitle: String) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    val user = FirebaseAuth.getInstance().currentUser
+    val isAdmin = user?.uid == ADMIN_UID
+    var reviews by remember(infoId) { mutableStateOf<List<PhoneInfoReview>>(emptyList()) }
+    var draft by remember(infoId) { mutableStateOf("") }
+    var status by remember(infoId) { mutableStateOf("") }
+    var sending by remember(infoId) { mutableStateOf(false) }
+    var banned by remember(user?.uid) { mutableStateOf(false) }
+    var bannedUsers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+    DisposableEffect(infoId) {
+        val registration = db.collection("phone_info_reviews").whereEqualTo("info_id", infoId)
+            .addSnapshotListener { snap, error ->
+                if (error != null) status = "Rəylər yüklənmədi: ${error.localizedMessage}"
+                else reviews = snap?.documents.orEmpty().map { d ->
+                    PhoneInfoReview(d.id, d.getString("uid").orEmpty(),
+                        d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" },
+                        d.getString("text").orEmpty(),
+                        d.getTimestamp("created_at")?.toDate()?.time ?: 0L)
+                }.sortedByDescending { it.createdAt }
+            }
+        onDispose { registration.remove() }
+    }
+    DisposableEffect(user?.uid) {
+        val uid = user?.uid
+        if (uid == null) onDispose { }
+        else {
+            val registration = db.collection("phone_info_review_bans").document(uid)
+                .addSnapshotListener { doc, _ -> banned = doc?.exists() == true }
+            onDispose { registration.remove() }
+        }
+    }
+    DisposableEffect(isAdmin) {
+        if (!isAdmin) onDispose { }
+        else {
+            val registration = db.collection("phone_info_review_bans").addSnapshotListener { snap, error ->
+                if (error == null) bannedUsers = snap?.documents.orEmpty().associate {
+                    it.id to it.getString("nickname").orEmpty().ifBlank { "İstifadəçi" }
+                }
+            }
+            onDispose { registration.remove() }
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("💬 RƏYLƏR VƏ ŞƏRHLƏR (${reviews.size})", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        if (user == null) Text("Rəy yazmaq üçün hesaba daxil olun.", color = Color(0xFFCBD6EB), fontSize = 12.sp)
+        else if (banned) Text("Rəy yazmaq hüququnuz ADMİN tərəfindən məhdudlaşdırılıb.", color = Color(0xFFFF9999), fontSize = 12.sp)
+        else {
+            OutlinedTextField(draft, { if (it.length <= 1000) draft = it }, Modifier.fillMaxWidth(),
+                placeholder = { Text("${infoTitle} haqqında fikrini yaz...") }, minLines = 2, maxLines = 4)
+            Button(onClick = {
+                val textValue = draft.trim()
+                if (textValue.isBlank() || sending) return@Button
+                sending = true
+                db.collection("group_presence").document(user.uid).get().addOnSuccessListener { profile ->
+                    val nickname = profile.getString("nickname")?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi"
+                    db.collection("phone_info_reviews").add(hashMapOf(
+                        "info_id" to infoId, "info_title" to infoTitle, "uid" to user.uid,
+                        "nickname" to nickname, "text" to textValue, "created_at" to FieldValue.serverTimestamp()
+                    )).addOnSuccessListener { reviewDoc ->
+                        triggerAdminPhoneInfoReviewPush(reviewDoc.id)
+                        draft = ""; status = "Rəyin yayımlandı."; sending = false
+                    }.addOnFailureListener { status = "Rəy göndərilmədi: ${it.localizedMessage}"; sending = false }
+                }.addOnFailureListener { status = "Qrup adı alınmadı: ${it.localizedMessage}"; sending = false }
+            }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth()) {
+                Text(if (sending) "GÖNDƏRİLİR..." else "RƏYİ GÖNDƏR")
+            }
+        }
+        if (reviews.isEmpty()) Text("Bu məlumat üçün hələ rəy yazılmayıb.", color = Color(0xFF9FB0CC), fontSize = 12.sp)
+        reviews.forEach { review ->
+            Column(Modifier.fillMaxWidth().background(Color(0xFF0B1527), RoundedCornerShape(12.dp)).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(review.nickname, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    if (review.createdAt > 0L) Text(
+                        java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale("az")).format(java.util.Date(review.createdAt)),
+                        color = Color(0xFF8FA3C7), fontSize = 10.sp)
+                }
+                Text(review.text, color = Color(0xFFE2E8F0), fontSize = 13.sp, lineHeight = 19.sp)
+                if (user?.uid == review.uid || isAdmin) {
+                    TextButton(onClick = {
+                        db.collection("phone_info_reviews").document(review.id).delete()
+                            .addOnSuccessListener { status = "Rəy silindi." }
+                            .addOnFailureListener { status = "Rəy silinmədi: ${it.localizedMessage}" }
+                    }, contentPadding = PaddingValues(0.dp)) { Text("RƏYİ SİL", color = Color(0xFFFF8888), fontSize = 11.sp) }
+                }
+                if (isAdmin && review.uid.isNotBlank() && review.uid != ADMIN_UID) {
+                    TextButton(onClick = {
+                        db.collection("phone_info_review_bans").document(review.uid).set(mapOf(
+                            "uid" to review.uid, "nickname" to review.nickname,
+                            "created_by" to ADMIN_UID, "created_at" to FieldValue.serverTimestamp()
+                        )).addOnSuccessListener {
+                            db.collection("phone_info_reviews").whereEqualTo("uid", review.uid).get()
+                                .addOnSuccessListener { found ->
+                                    val batches = found.documents.chunked(450)
+                                    fun removeBatch(index: Int) {
+                                        if (index >= batches.size) { status = "İstifadəçi məhdudlaşdırıldı, köhnə TEXNO-MƏLUMAT rəyləri silindi."; return }
+                                        val batch = db.batch()
+                                        batches[index].forEach { batch.delete(it.reference) }
+                                        batch.commit().addOnSuccessListener { removeBatch(index + 1) }
+                                            .addOnFailureListener { status = "Məhdudiyyət qoyuldu, bəzi rəylər silinmədi: ${it.localizedMessage}" }
+                                    }
+                                    removeBatch(0)
+                                }.addOnFailureListener { status = "Rəylər silinmədi: ${it.localizedMessage}" }
+                        }.addOnFailureListener { status = "Məhdudlaşdırmaq olmadı: ${it.localizedMessage}" }
+                    }, contentPadding = PaddingValues(0.dp)) { Text("İSTİFADƏÇİNİ RƏYLƏRDƏN UZAQLAŞDIR", color = Color(0xFFFFB36A), fontSize = 10.sp) }
+                }
+            }
+        }
+        if (isAdmin && bannedUsers.isNotEmpty()) {
+            Text("MƏHDUDLAŞDIRILAN İSTİFADƏÇİLƏR", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            bannedUsers.forEach { (blockedUid, nickname) ->
+                Row(Modifier.fillMaxWidth().background(Color(0xFF202B40), RoundedCornerShape(9.dp)).padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(nickname, color = Color.White, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        db.collection("phone_info_review_bans").document(blockedUid).delete()
+                            .addOnSuccessListener { status = "İstifadəçinin rəy yazmaq hüququ bərpa edildi." }
+                            .addOnFailureListener { status = "Bərpa edilmədi: ${it.localizedMessage}" }
+                    }) { Text("GERİ QAYTAR", color = Color(0xFF8DDBA5)) }
+                }
+            }
+        }
+        if (status.isNotBlank()) Text(status, color = Color(0xFFFFD36A), fontSize = 11.sp)
+    }
+}
+
 @Composable
 private fun ProgramReviewAdminPanel() {
     val db = remember { FirebaseFirestore.getInstance() }
@@ -1255,6 +1421,10 @@ class MainActivity : FragmentActivity() {
             return id to "program_review"
         }
         val type = intent?.getStringExtra("notification_content_type") ?: intent?.getStringExtra("type") ?: "program"
+        if (type == "phone_info_review") {
+            val id = intent?.getStringExtra("notification_info_id")?.takeIf { it.isNotBlank() } ?: return null
+            return id to type
+        }
         if (type == "phone_info") return "" to type
         val id = intent?.getStringExtra("notification_program_id")?.takeIf { it.isNotBlank() } ?: return null
         return id to type
@@ -3062,6 +3232,16 @@ fun TexnoTelekomApp(
             }
             return@LaunchedEffect
         }
+        if (target.second == "phone_info_review") {
+            selectedPhoneInfoId = target.first
+            showPhoneInfoFeed = true
+            showPhoneInfo = false
+            showPrograms = false
+            showGames = false
+            selectedBottomTab = 0
+            onNotificationTargetHandled()
+            return@LaunchedEffect
+        }
         if (target.second == "phone_info") {
             showPhoneInfo = true
             showPrograms = false
@@ -4270,6 +4450,7 @@ fun TexnoTelekomApp(
                                 if (info.imageUrl.isNotBlank()) AsyncImage(model = info.imageUrl, contentDescription = info.title, modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
                                 if (info.body.isNotBlank()) Text(info.body, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp)
                                 if (info.stickerUrl.isNotBlank()) AsyncImage(model = info.stickerUrl, contentDescription = "Stiker", modifier = Modifier.size(120.dp), contentScale = ContentScale.Fit)
+                                PhoneInfoReviewsSection(infoId = info.id, infoTitle = info.title)
                                 if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         OutlinedButton(
