@@ -41,7 +41,8 @@ service cloud.firestore {
         && request.resource.data.created_at is timestamp;
       allow delete: if request.auth != null
         && (resource.data.uid == request.auth.uid || request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3");
-      allow update: if false;
+      allow update: if request.auth != null
+        && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
     }
     match /programs/{programId} {
       allow read: if true;
