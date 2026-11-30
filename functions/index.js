@@ -54,3 +54,53 @@ exports.notifyAdminOfFeedback = onDocumentCreated(
     }
   }
 );
+
+exports.notifyAdminOfProgramReview = onDocumentCreated(
+  { document: "program_reviews/{reviewId}", region: "europe-west1" },
+  async (event) => {
+    const data = event.data?.data();
+    if (!data) return;
+
+    const tokenRef = getFirestore().collection("admin_push_tokens").doc("FflCErahavNIb8ZXsvHIyrxZYZH3");
+    const tokenSnap = await tokenRef.get();
+    if (!tokenSnap.exists) {
+      console.warn("Admin FCM token is not registered yet.");
+      return;
+    }
+
+    const token = tokenSnap.get("token");
+    if (typeof token !== "string" || !token) return;
+
+    const nickname = (data.nickname || "İstifadəçi").toString().slice(0, 40);
+    const programName = (data.program_name || "proqrama").toString().slice(0, 80);
+    try {
+      await getMessaging().send({
+        token,
+        notification: {
+          title: "TEXNO-TELEKOM • Yeni proqram rəyi",
+          body: nickname + " — " + programName + " proqramına yeni rəy yazdı."
+        },
+        data: {
+          type: "program_review",
+          content_type: "program_review",
+          open_program_reviews: "true",
+          review_id: event.params.reviewId,
+          program_id: (data.program_id || "").toString()
+        },
+        android: {
+          priority: "high",
+          notification: {
+            channelId: "texno_updates",
+            sound: "default"
+          }
+        }
+      });
+    } catch (error) {
+      console.error("Could not send program review notification to admin:", error);
+      if (error.code === "messaging/registration-token-not-registered" ||
+          error.code === "messaging/invalid-registration-token") {
+        await tokenRef.delete();
+      }
+    }
+  }
+);
