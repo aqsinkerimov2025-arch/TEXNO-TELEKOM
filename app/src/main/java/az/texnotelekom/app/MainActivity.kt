@@ -5037,7 +5037,10 @@ fun TexnoTelekomApp(
                             "moderation" -> {
                                 ModerationAdminPanel()
                             }
-                            "review_inbox" -> {\n                                AdminReviewInbox()\n                            }\n                            "program_reviews" -> {
+                            "review_inbox" -> {
+                                AdminReviewInbox()
+                            }
+                            "program_reviews" -> {
                                 ProgramReviewAdminPanel()
                             }
                             "device_blocking" -> {
