@@ -981,6 +981,7 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
     var draft by remember(programId) { mutableStateOf("") }
     var status by remember(programId) { mutableStateOf("") }
     var sending by remember(programId) { mutableStateOf(false) }
+    var replyDrafts by remember(programId) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var reviewBanned by remember(user?.uid) { mutableStateOf(false) }
     DisposableEffect(programId) {
         val registration = db.collection("program_reviews").whereEqualTo("program_id", programId).addSnapshotListener { snapshot, error ->
@@ -1032,6 +1033,29 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
                         Text("ADMİN CAVABI", color = Color(0xFFFFD36A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         Text(review.adminReply, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
                     }
+                }
+                if (user?.uid == ADMIN_UID) {
+                    OutlinedTextField(
+                        value = replyDrafts[review.id] ?: review.adminReply,
+                        onValueChange = { value -> replyDrafts = replyDrafts + (review.id to value.take(1000)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Bu rəyə cavab yaz...") },
+                        minLines = 2,
+                        maxLines = 4
+                    )
+                    Button(
+                        onClick = {
+                            val reply = (replyDrafts[review.id] ?: review.adminReply).trim()
+                            if (reply.isBlank()) { status = "Cavab mətni boş ola bilməz."; return@Button }
+                            db.collection("program_reviews").document(review.id).update(
+                                mapOf("admin_reply" to reply, "admin_reply_at" to FieldValue.serverTimestamp())
+                            ).addOnSuccessListener {
+                                status = "Cavab göndərildi."
+                                replyDrafts = replyDrafts - review.id
+                            }.addOnFailureListener { status = "Cavab göndərilmədi: ${it.localizedMessage}" }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("RƏYƏ CAVAB VER") }
                 }
                 if (user?.uid == review.uid || user?.uid == ADMIN_UID) TextButton(onClick = { db.collection("program_reviews").document(review.id).delete().addOnSuccessListener { status = "Rəy silindi." }.addOnFailureListener { status = "Rəy silinmədi: ${it.localizedMessage}" } }, contentPadding = PaddingValues(0.dp)) { Text("RƏYİ SİL", color = Color(0xFFFF8888), fontSize = 11.sp) }
             }
@@ -1226,7 +1250,10 @@ class MainActivity : FragmentActivity() {
     private fun readNotificationTarget(intent: Intent?): Pair<String, String>? {
         val openReviews = intent?.getBooleanExtra("open_program_reviews", false) == true ||
             intent?.getStringExtra("open_program_reviews") == "true"
-        if (openReviews) return "" to "program_review"
+        if (openReviews) {
+            val id = intent?.getStringExtra("notification_program_id")?.takeIf { it.isNotBlank() } ?: return null
+            return id to "program_review"
+        }
         val type = intent?.getStringExtra("notification_content_type") ?: intent?.getStringExtra("type") ?: "program"
         if (type == "phone_info") return "" to type
         val id = intent?.getStringExtra("notification_program_id")?.takeIf { it.isNotBlank() } ?: return null
@@ -3023,15 +3050,16 @@ fun TexnoTelekomApp(
     LaunchedEffect(notificationTarget, programs.size, games.size) {
         val target = notificationTarget ?: return@LaunchedEffect
         if (target.second == "program_review") {
-            if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
-                selectedBottomTab = 3
-                showPrograms = false
-                showGames = false
-                showPhoneInfo = false
-                adminPanelAuthenticated = true
-                adminEntry = "program_reviews"
+            notificationProgramId = target.first
+            selectedBottomTab = 1
+            showPrograms = true
+            showGames = false
+            showPhoneInfo = false
+            if (programs.any { it.id == target.first }) {
+                kotlinx.coroutines.delay(500)
+                notificationItemBringIntoView.bringIntoView()
+                onNotificationTargetHandled()
             }
-            onNotificationTargetHandled()
             return@LaunchedEffect
         }
         if (target.second == "phone_info") {
@@ -4359,7 +4387,13 @@ fun TexnoTelekomApp(
                         )
                     }
                     if (!showProgramArchive) listing.forEach { app ->
-                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
+                        Card(
+                            Modifier.fillMaxWidth().then(
+                                if (app.id == notificationProgramId) Modifier.bringIntoViewRequester(notificationItemBringIntoView) else Modifier
+                            ),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))
+                        ) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     ProgramIcon(app.iconUrl, app.name, 56)
