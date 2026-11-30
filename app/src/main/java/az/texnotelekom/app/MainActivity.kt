@@ -3103,12 +3103,15 @@ fun TexnoTelekomApp(
     var notificationProgramId by remember { mutableStateOf<String?>(null) }
     val notificationItemBringIntoView = remember { BringIntoViewRequester() }
     BackHandler(enabled = showAdminReviewInbox || showPhoneInfoFeed || showAppUpdates || showPrograms || showProgramArchive || showGames || showFeedback || showAbout || showSecurity || showSettings) {
-        // Arxivdən geri çıxanda PROQRAMLAR bölməsində qal.
-        if (showProgramArchive) {
+        // Mesajlar ekranından telefonun sistem geri düyməsi ilə birbaşa Əsas səhifəyə qayıt.
+        if (showAdminReviewInbox) {
+            showAdminReviewInbox = false
+            selectedBottomTab = 0
+        } else if (showProgramArchive) {
+            // Arxivdən geri çıxanda PROQRAMLAR bölməsində qal.
             showProgramArchive = false
         } else {
         // Android/system back from any home-card destination returns directly to home.
-        showAdminReviewInbox = false
         showPhoneInfoFeed = false
         selectedPhoneInfoId = null
         showPhoneInfo = false
