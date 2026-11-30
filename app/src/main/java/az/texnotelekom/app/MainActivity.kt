@@ -4072,6 +4072,24 @@ fun TexnoTelekomApp(
                         Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showPrograms = false; showGames = false }.padding(end = 14.dp))
                         Text(heading, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     }
+                    if (!showGames && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                        AdminProgramArchivePanel { item ->
+                            name = item.name
+                            category = item.category
+                            version = item.version
+                            description = item.description
+                            link = item.downloadUrl
+                            fileSize = item.fileSize.ifBlank { "0 MB" }
+                            currentIcon = item.iconUrl
+                            editingId = item.id
+                            pickedImage = null
+                            programSticker = null
+                            error = ""; message = ""
+                            selectedBottomTab = 3
+                            adminPanelAuthenticated = true
+                            adminEntry = "program"
+                        }
+                    }
                     if (listing.isEmpty()) Text(if (showGames) "Hələ oyun əlavə edilməyib." else "Hələ proqram əlavə edilməyib.", color = Color(0xFFCBD6EB), modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     if (pendingDeleteProgramId != null && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                         AlertDialog(
@@ -4415,13 +4433,6 @@ fun TexnoTelekomApp(
                                 }
                             }
                             if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth().clickable { adminEntry = "program_archive" },
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))
-                                ) {
-                                    Text("🗂️  Proqram arxivi", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
-                                }
                                 Card(
                                     modifier = Modifier.fillMaxWidth().clickable { adminEntry = "moderation" },
                                     shape = RoundedCornerShape(18.dp),
