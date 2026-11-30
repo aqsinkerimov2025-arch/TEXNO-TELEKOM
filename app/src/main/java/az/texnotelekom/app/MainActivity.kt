@@ -1224,7 +1224,9 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun readNotificationTarget(intent: Intent?): Pair<String, String>? {
-        if (intent?.getBooleanExtra("open_program_reviews", false) == true) return "" to "program_review"
+        val openReviews = intent?.getBooleanExtra("open_program_reviews", false) == true ||
+            intent?.getStringExtra("open_program_reviews") == "true"
+        if (openReviews) return "" to "program_review"
         val type = intent?.getStringExtra("notification_content_type") ?: intent?.getStringExtra("type") ?: "program"
         if (type == "phone_info") return "" to type
         val id = intent?.getStringExtra("notification_program_id")?.takeIf { it.isNotBlank() } ?: return null
