@@ -16,6 +16,24 @@ service cloud.firestore {
       allow create, update, delete: if request.auth != null
         && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
     }
+    match /program_reviews/{reviewId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(["program_id", "program_name", "uid", "nickname", "text", "created_at"])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.program_id is string
+        && request.resource.data.program_id.size() > 0
+        && request.resource.data.program_name is string
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() <= 50
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.created_at is timestamp;
+      allow delete: if request.auth != null
+        && (resource.data.uid == request.auth.uid || request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3");
+      allow update: if false;
+    }
     match /programs/{programId} {
       allow read: if true;
       allow create, update, delete: if request.auth != null
