@@ -1617,9 +1617,11 @@ class MainActivity : FragmentActivity() {
 private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenBubbleAdmin: () -> Unit, onNicknameChanged: (String) -> Unit) {
     val context = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
-    val prefs = remember { context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE) }
-    var nickname by remember { mutableStateOf(prefs.getString("nickname", "") ?: "") }
-    var nameConfirmed by remember { mutableStateOf(nickname.trim().length >= 2) }
+    val accountUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+    val nicknamePrefKey = if (accountUid.isBlank()) "nickname_guest" else "nickname_$accountUid"
+    val prefs = remember(accountUid) { context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE) }
+    var nickname by remember(accountUid) { mutableStateOf(prefs.getString(nicknamePrefKey, "") ?: "") }
+    var nameConfirmed by remember(accountUid) { mutableStateOf(nickname.trim().length >= 2) }
     var draft by remember { mutableStateOf("") }
     var showEmojiPicker by remember { mutableStateOf(false) }
     var reply by remember { mutableStateOf<GroupChatMessage?>(null) }
@@ -2429,7 +2431,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 Button(onClick = {
                     if (nickname.trim().length >= 2) {
                         nickname = nickname.trim()
-                        prefs.edit().putString("nickname", nickname).apply()
+                        prefs.edit().putString(nicknamePrefKey, nickname).apply()
                         onNicknameChanged(nickname)
                         nameConfirmed = true
                     } else status = "Ad ən azı 2 hərf olmalıdır."
