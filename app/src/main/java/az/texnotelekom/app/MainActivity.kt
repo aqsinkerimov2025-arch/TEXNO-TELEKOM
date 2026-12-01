@@ -2204,13 +2204,12 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Column(
-                    Modifier.fillMaxWidth(0.88f)
-                        .clip(RoundedCornerShape(26.dp))
+                    Modifier.fillMaxSize()
                         .background(Brush.verticalGradient(listOf(Color(0xFF130D2D), Color(0xFF080817), Color(0xFF100B27))))
-                        .border(1.5.dp, Color(0xFF8B45FF), RoundedCornerShape(26.dp))
-                        .padding(16.dp),
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 22.dp, vertical = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("♟", color = Color(0xFF9B5CFF), fontSize = 23.sp)
