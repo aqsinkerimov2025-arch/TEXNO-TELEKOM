@@ -2264,14 +2264,16 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         }
                         if (member.first == currentUid) {
                             Box(
-                                Modifier.align(Alignment.BottomEnd).size(34.dp)
+                                Modifier.align(Alignment.BottomEnd)
+                                    .offset(x = (-8).dp, y = (-8).dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(Color(0xFF8B45FF))
                                     .border(2.dp, Color.White, CircleShape)
                                     .clickable(enabled = !profilePhotoUploading) { profilePhotoPicker.launch("image/*") },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("📷", fontSize = 17.sp)
+                                Text("📷", fontSize = 19.sp, maxLines = 1)
                             }
                         }
                     }
