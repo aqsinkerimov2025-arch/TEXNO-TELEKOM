@@ -162,10 +162,17 @@ service cloud.firestore {
     match /group_presence/{memberUid} {
       allow read: if request.auth != null;
       allow create, update: if request.auth != null && request.auth.uid == memberUid
-        && request.resource.data.keys().hasOnly(["uid", "nickname", "online", "last_seen"])
+        && request.resource.data.keys().hasOnly([
+          "uid", "nickname", "online", "last_seen", "profile_photo_url", "updated_at"
+        ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.nickname is string && request.resource.data.nickname.size() <= 24
-        && request.resource.data.online is bool && request.resource.data.last_seen is timestamp;
+        && request.resource.data.online is bool && request.resource.data.last_seen is timestamp
+        && (!("profile_photo_url" in request.resource.data)
+          || (request.resource.data.profile_photo_url is string
+            && request.resource.data.profile_photo_url.size() <= 2048))
+        && (!("updated_at" in request.resource.data)
+          || request.resource.data.updated_at is timestamp);
       allow delete: if request.auth != null && request.auth.uid == memberUid;
     }
     match /admin_program_archive/{programId} {
