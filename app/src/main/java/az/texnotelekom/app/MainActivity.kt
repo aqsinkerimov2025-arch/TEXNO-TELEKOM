@@ -2256,7 +2256,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
                         } else {
                             Image(
-                                painter = painterResource(R.drawable.app_icon),
+                                painter = painterResource(R.drawable.texno_telekom_program_logo),
                                 contentDescription = "TEXNO-TELEKOM loqosu",
                                 modifier = Modifier.fillMaxSize().clip(CircleShape),
                                 contentScale = ContentScale.Crop
