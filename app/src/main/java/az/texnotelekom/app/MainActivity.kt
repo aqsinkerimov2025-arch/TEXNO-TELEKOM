@@ -1654,6 +1654,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     var initialMessagesPositioned by remember { mutableStateOf(false) }
     var groupMembers by remember { mutableStateOf<List<Triple<String, String, Boolean>>>(emptyList()) }
     var showMembersDialog by remember { mutableStateOf(false) }
+    var selectedGroupMemberProfile by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
     var showGroupOptions by remember { mutableStateOf(false) }
     var showBlockedUsersDialog by remember { mutableStateOf(false) }
     var blockedGroupUids by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -2174,28 +2175,73 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     if (groupMembers.isEmpty()) Text("Hələ qrup üzvü yoxdur.")
                     else LazyColumn(Modifier.heightIn(max = 440.dp)) {
                         items(groupMembers, key = { it.first }) { member ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(member.second, color = Color.White, modifier = Modifier.weight(1f))
-                                if (member.first != currentUid) {
-                                    TextButton(onClick = {
-                                        setGroupUserBlocked(member.first, member.first !in blockedGroupUids)
-                                    }) {
-                                        Text(
-                                            if (member.first in blockedGroupUids) "BLOKDAN ÇIXAR" else "BLOK ET",
-                                            color = if (member.first in blockedGroupUids) Color(0xFF72D99A) else Color(0xFFFF7777),
-                                            fontSize = 10.sp
-                                        )
-                                    }
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                    .clickable { selectedGroupMemberProfile = member }
+                                    .padding(vertical = 10.dp, horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF34205F)), contentAlignment = Alignment.Center) {
+                                    Text(member.second.take(1).uppercase(), color = Color(0xFFB99AFF), fontWeight = FontWeight.Bold, fontSize = 18.sp)
                                 }
-                                Text(if (member.third) "ONLAYN" else "OFLAYN",
-                                    color = if (member.third) Color(0xFF72D99A) else Color(0xFFAAAAAA),
-                                    fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                    Text(member.second, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text(if (member.third) "Onlayn" else "Son görünmə",
+                                        color = if (member.third) Color(0xFF72D99A) else Color(0xFFAAAAAA), fontSize = 12.sp)
+                                }
+                                Text("›", color = Color(0xFFB99AFF), fontSize = 24.sp)
                             }
                             HorizontalDivider(color = Color(0xFF444444))
                         }
                     }
                 },
                 confirmButton = { TextButton(onClick = { showMembersDialog = false }) { Text("BAĞLA") } }
+            )
+        }
+        selectedGroupMemberProfile?.let { member ->
+            AlertDialog(
+                onDismissRequest = { selectedGroupMemberProfile = null },
+                containerColor = Color(0xFF101326),
+                title = { Text("İSTİFADƏÇİ PROFİLİ", color = Color.White, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF21164B), Color(0xFF111426))))
+                            .padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(Modifier.size(88.dp).clip(CircleShape).background(Color(0xFF4320A0)).border(2.dp, Color(0xFF8B5CF6), CircleShape), contentAlignment = Alignment.Center) {
+                            Text(member.second.take(1).uppercase(), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Text(member.second, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Text(if (member.third) "● ONLAYN" else "○ OFLAYN", color = if (member.third) Color(0xFF72D99A) else Color.LightGray, fontSize = 13.sp)
+                        HorizontalDivider(color = Color(0xFF34304F))
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1C1C38)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("İstifadəçi adı", color = Color(0xFFB99AFF), modifier = Modifier.weight(1f))
+                            Text(member.second, color = Color.White, fontWeight = FontWeight.Medium)
+                        }
+                        if (member.first != currentUid) {
+                            Button(
+                                onClick = {
+                                    setGroupUserBlocked(member.first, member.first !in blockedGroupUids)
+                                    selectedGroupMemberProfile = null
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (member.first in blockedGroupUids) Color(0xFF292A42) else Color(0xFF4A1630))
+                            ) {
+                                Text(if (member.first in blockedGroupUids) "BLOKDAN ÇIXAR" else "BLOK ET",
+                                    color = if (member.first in blockedGroupUids) Color(0xFF72D99A) else Color(0xFFFF737A),
+                                    fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { selectedGroupMemberProfile = null }) {
+                        Text("BAĞLA", color = Color(0xFFB99AFF))
+                    }
+                }
             )
         }
         if (showBlockedUsersDialog) {
