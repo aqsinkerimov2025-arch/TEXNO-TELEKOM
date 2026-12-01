@@ -2253,7 +2253,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         val photoUrl = groupMemberPhotos[member.first].orEmpty()
                         if (photoUrl.isNotBlank()) {
                             AsyncImage(model = photoUrl, contentDescription = "Profil şəkli",
-                                modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                                modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Fit)
                         } else {
                             Image(
                                 painter = painterResource(R.drawable.texno_telekom_program_logo),
