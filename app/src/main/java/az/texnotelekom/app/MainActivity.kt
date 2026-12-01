@@ -1655,12 +1655,37 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     var groupMembers by remember { mutableStateOf<List<Triple<String, String, Boolean>>>(emptyList()) }
     var showMembersDialog by remember { mutableStateOf(false) }
     var selectedGroupMemberProfile by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
+    var groupMemberPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var profilePhotoUploading by remember { mutableStateOf(false) }
     var showGroupOptions by remember { mutableStateOf(false) }
     var showBlockedUsersDialog by remember { mutableStateOf(false) }
     var blockedGroupUids by remember { mutableStateOf<Set<String>>(emptySet()) }
     var allGroupMessages by remember { mutableStateOf<List<GroupChatMessage>>(emptyList()) }
     val auth = FirebaseAuth.getInstance()
     val currentUid = auth.currentUser?.uid.orEmpty()
+    val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && currentUid.isNotBlank() && !profilePhotoUploading) {
+            profilePhotoUploading = true
+            status = "Profil şəkli yüklənir..."
+            uploadPhoneImage(context, uri) { result ->
+                result.onSuccess { photoUrl ->
+                    db.collection("group_presence").document(currentUid)
+                        .set(mapOf("profile_photo_url" to photoUrl, "updated_at" to FieldValue.serverTimestamp()), SetOptions.merge())
+                        .addOnSuccessListener {
+                            profilePhotoUploading = false
+                            status = "Profil şəkli yeniləndi."
+                        }
+                        .addOnFailureListener {
+                            profilePhotoUploading = false
+                            status = "Şəkil profilə yazılmadı: ${it.localizedMessage}"
+                        }
+                }.onFailure {
+                    profilePhotoUploading = false
+                    status = "Şəkil yüklənmədi: ${it.localizedMessage}"
+                }
+            }
+        }
+    }
     val isOwner = auth.currentUser?.uid == ADMIN_UID
     var removedFromGroup by remember { mutableStateOf(false) }
     var groupRemovalReason by remember { mutableStateOf("") }
@@ -1980,6 +2005,9 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             val presenceListener = db.collection("group_presence")
                 .addSnapshotListener { snapshot, error ->
                     if (error == null && snapshot != null) {
+                        groupMemberPhotos = snapshot.documents.associate { doc ->
+                            (doc.getString("uid") ?: doc.id) to doc.getString("profile_photo_url").orEmpty()
+                        }.filterValues { it.isNotBlank() }
                         groupMembers = snapshot.documents.mapNotNull { doc ->
                             val userId = doc.getString("uid") ?: doc.id
                             val name = doc.getString("nickname")?.trim().orEmpty()
@@ -2222,10 +2250,38 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             .border(3.dp, Color(0xFF8B45FF), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (member.first == ADMIN_UID) Text("👑", fontSize = 24.sp)
-                            Text(member.second.take(1).uppercase(), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black)
+                        val photoUrl = groupMemberPhotos[member.first].orEmpty()
+                        if (photoUrl.isNotBlank()) {
+                            AsyncImage(model = photoUrl, contentDescription = "Profil şəkli",
+                                modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                        } else {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (member.first == ADMIN_UID) Text("👑", fontSize = 24.sp)
+                                Text(member.second.take(1).uppercase(), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black)
+                            }
                         }
+                    }
+                    if (member.first == currentUid) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = { profilePhotoPicker.launch("image/*") },
+                                enabled = !profilePhotoUploading,
+                                modifier = Modifier.weight(1f)
+                            ) { Text(if (profilePhotoUploading) "YÜKLƏNİR..." else "ŞƏKİL ƏLAVƏ ET") }
+                            if (!groupMemberPhotos[member.first].isNullOrBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        db.collection("group_presence").document(currentUid)
+                                            .update("profile_photo_url", FieldValue.delete())
+                                            .addOnSuccessListener { status = "Profil şəkli silindi." }
+                                            .addOnFailureListener { status = "Şəkil silinmədi: ${it.localizedMessage}" }
+                                    },
+                                    enabled = !profilePhotoUploading,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("ŞƏKLİ SİL", color = Color(0xFFFF8A8A)) }
+                            }
+                        }
+                        Text("Yalnız öz profil şəklinizi dəyişə bilərsiniz.", color = Color(0xFFBDA4FF), fontSize = 11.sp)
                     }
                     Text(if (member.first == ADMIN_UID) "👑  ${member.second.uppercase()}" else member.second,
                         color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
