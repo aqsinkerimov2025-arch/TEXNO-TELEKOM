@@ -2262,28 +2262,35 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 contentScale = ContentScale.Crop
                             )
                         }
-                    }
-                    if (member.first == currentUid) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(
-                                onClick = { profilePhotoPicker.launch("image/*") },
-                                enabled = !profilePhotoUploading,
-                                modifier = Modifier.weight(1f)
-                            ) { Text(if (profilePhotoUploading) "YÜKLƏNİR..." else "ŞƏKİL ƏLAVƏ ET") }
-                            if (!groupMemberPhotos[member.first].isNullOrBlank()) {
-                                OutlinedButton(
-                                    onClick = {
-                                        db.collection("group_presence").document(currentUid)
-                                            .update("profile_photo_url", FieldValue.delete())
-                                            .addOnSuccessListener { status = "Profil şəkli silindi." }
-                                            .addOnFailureListener { status = "Şəkil silinmədi: ${it.localizedMessage}" }
-                                    },
-                                    enabled = !profilePhotoUploading,
-                                    modifier = Modifier.weight(1f)
-                                ) { Text("ŞƏKLİ SİL", color = Color(0xFFFF8A8A)) }
+                        if (member.first == currentUid) {
+                            Box(
+                                Modifier.align(Alignment.BottomEnd).size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF8B45FF))
+                                    .border(2.dp, Color.White, CircleShape)
+                                    .clickable(enabled = !profilePhotoUploading) { profilePhotoPicker.launch("image/*") },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("📷", fontSize = 17.sp)
                             }
                         }
-                        Text("Yalnız öz profil şəklinizi dəyişə bilərsiniz.", color = Color(0xFFBDA4FF), fontSize = 11.sp)
+                    }
+                    if (member.first == currentUid) {
+                        if (!groupMemberPhotos[member.first].isNullOrBlank()) {
+                            OutlinedButton(
+                                onClick = {
+                                    db.collection("group_presence").document(currentUid)
+                                        .update("profile_photo_url", FieldValue.delete())
+                                        .addOnSuccessListener { status = "Profil şəkli silindi." }
+                                        .addOnFailureListener { status = "Şəkil silinmədi: ${it.localizedMessage}" }
+                                },
+                                enabled = !profilePhotoUploading
+                            ) { Text("ŞƏKLİ SİL", color = Color(0xFFFF8A8A)) }
+                        }
+                        Text(
+                            if (profilePhotoUploading) "Şəkil yüklənir..." else "Şəkil əlavə etmək üçün kameraya toxunun.",
+                            color = Color(0xFFBDA4FF), fontSize = 11.sp
+                        )
                     }
                     Text(if (member.first == ADMIN_UID) "👑  ${member.second.uppercase()}" else member.second,
                         color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
