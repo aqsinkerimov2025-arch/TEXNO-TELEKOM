@@ -1617,7 +1617,15 @@ class MainActivity : FragmentActivity() {
 private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenBubbleAdmin: () -> Unit, onNicknameChanged: (String) -> Unit) {
     val context = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
-    val accountUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+    val auth = FirebaseAuth.getInstance()
+    var accountUid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
+    DisposableEffect(auth) {
+        val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            accountUid = firebaseAuth.currentUser?.uid.orEmpty()
+        }
+        auth.addAuthStateListener(authListener)
+        onDispose { auth.removeAuthStateListener(authListener) }
+    }
     val nicknamePrefKey = if (accountUid.isBlank()) "nickname_guest" else "nickname_$accountUid"
     val prefs = remember(accountUid) { context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE) }
     var nickname by remember(accountUid) { mutableStateOf(prefs.getString(nicknamePrefKey, "") ?: "") }
@@ -1650,6 +1658,31 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         }
     }
     var status by remember { mutableStateOf("") }
+    fun withGroupUser(onReady: (com.google.firebase.auth.FirebaseUser) -> Unit) {
+        val existingUser = auth.currentUser
+        if (existingUser != null) {
+            accountUid = existingUser.uid
+            onReady(existingUser)
+            return
+        }
+        status = "Qrupa giriş hazırlanır..."
+        auth.signInAnonymously()
+            .addOnSuccessListener { result ->
+                val signedInUser = result.user ?: auth.currentUser
+                if (signedInUser == null) {
+                    busy = false
+                    status = "Firebase hesabı yaradılmadı. Bir az sonra yenidən cəhd edin."
+                } else {
+                    accountUid = signedInUser.uid
+                    status = ""
+                    onReady(signedInUser)
+                }
+            }
+            .addOnFailureListener { error ->
+                busy = false
+                status = "Qrupa giriş alınmadı: ${error.localizedMessage ?: "Firebase autentifikasiya xətası"}"
+            }
+    }
     val messages = remember { mutableStateListOf<GroupChatMessage>() }
     val messageListState = rememberLazyListState()
     var messagesLoaded by remember { mutableStateOf(false) }
@@ -1663,8 +1696,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     var showBlockedUsersDialog by remember { mutableStateOf(false) }
     var blockedGroupUids by remember { mutableStateOf<Set<String>>(emptySet()) }
     var allGroupMessages by remember { mutableStateOf<List<GroupChatMessage>>(emptyList()) }
-    val auth = FirebaseAuth.getInstance()
-    val currentUid = auth.currentUser?.uid.orEmpty()
+    val currentUid = accountUid
     val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && currentUid.isNotBlank() && !profilePhotoUploading) {
             profilePhotoUploading = true
@@ -1911,31 +1943,33 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     }
 
     fun uploadAndSendGroupImage(uri: Uri) {
+        if (busy) return
         busy = true
-        uploadPhoneImage(context, uri) { result ->
-            result.onSuccess { url ->
-                val user = auth.currentUser
-                if (user == null) { busy = false; status = "Qrupa qoşulmaq mümkün olmadı."; return@onSuccess }
-                val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to url, "video_url" to "", "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
-                reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "📷 Şəkil" }.take(180) }
-                db.collection("group_messages").add(data)
-                    .addOnSuccessListener { busy = false; reply = null; status = "" }
-                    .addOnFailureListener { busy = false; status = "Şəkil göndərilmədi: ${it.localizedMessage}" }
-            }.onFailure { busy = false; status = "Şəkil yüklənmədi: ${it.localizedMessage}" }
+        withGroupUser { user ->
+            uploadPhoneImage(context, uri) { result ->
+                result.onSuccess { url ->
+                    val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to url, "video_url" to "", "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
+                    reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "📷 Şəkil" }.take(180) }
+                    db.collection("group_messages").add(data)
+                        .addOnSuccessListener { busy = false; reply = null; status = "" }
+                        .addOnFailureListener { busy = false; status = "Şəkil göndərilmədi: ${it.localizedMessage}" }
+                }.onFailure { busy = false; status = "Şəkil yüklənmədi: ${it.localizedMessage}" }
+            }
         }
     }
     fun uploadAndSendGroupVideo(uri: Uri) {
+        if (busy) return
         busy = true
-        uploadGroupVideo(context, uri) { result ->
-            result.onSuccess { url ->
-                val user = auth.currentUser
-                if (user == null) { busy = false; status = "Qrupa qoşulmaq mümkün olmadı."; return@onSuccess }
-                val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to "", "video_url" to url, "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
-                reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "🎬 Video" }.take(180) }
-                db.collection("group_messages").add(data)
-                    .addOnSuccessListener { busy = false; reply = null; status = "" }
-                    .addOnFailureListener { busy = false; status = "Video göndərilmədi: ${it.localizedMessage}" }
-            }.onFailure { busy = false; status = "Video yüklənmədi: ${it.localizedMessage}" }
+        withGroupUser { user ->
+            uploadGroupVideo(context, uri) { result ->
+                result.onSuccess { url ->
+                    val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to "", "video_url" to url, "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
+                    reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "🎬 Video" }.take(180) }
+                    db.collection("group_messages").add(data)
+                        .addOnSuccessListener { busy = false; reply = null; status = "" }
+                        .addOnFailureListener { busy = false; status = "Video göndərilmədi: ${it.localizedMessage}" }
+                }.onFailure { busy = false; status = "Video yüklənmədi: ${it.localizedMessage}" }
+            }
         }
     }
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -2052,29 +2086,15 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     }
     fun sendText() {
         val value = draft.trim()
-        val user = auth.currentUser
         if (value.isBlank() || busy) return
-        if (user == null) {
-            busy = true
-            status = "Qrupa giriş hazırlanır..."
-            auth.signInAnonymously()
-                .addOnSuccessListener {
-                    busy = false
-                    status = ""
-                    sendText()
-                }
-                .addOnFailureListener { error ->
-                    busy = false
-                    status = "Qrupa giriş alınmadı: ${error.localizedMessage ?: "Firebase autentifikasiya xətası"}"
-                }
-            return
-        }
         busy = true
-        val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to value, "image_url" to "", "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
-        reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { if (it.imageUrl.isNotBlank()) "📷 Şəkil" else "🎙 Səs mesajı" }.take(180) }
-        db.collection("group_messages").add(data)
-            .addOnSuccessListener { draft = ""; reply = null; busy = false; status = "" }
-            .addOnFailureListener { busy = false; status = "Mesaj göndərilmədi: ${it.localizedMessage}" }
+        withGroupUser { user ->
+            val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to value, "image_url" to "", "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
+            reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { if (it.imageUrl.isNotBlank()) "📷 Şəkil" else "🎙 Səs mesajı" }.take(180) }
+            db.collection("group_messages").add(data)
+                .addOnSuccessListener { draft = ""; reply = null; busy = false; status = "" }
+                .addOnFailureListener { busy = false; status = "Mesaj göndərilmədi: ${it.localizedMessage}" }
+        }
     }
     fun cancelVoice() {
         try { recorder?.stop() } catch (_: Exception) { }
@@ -2109,17 +2129,18 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         try { rec.release() } catch (_: Exception) { }
         recorder = null; recording = false; recordingPaused = false
         if (file == null || !file.exists() || file.length() < 500) { status = "Səs yazısı boşdur."; return }
+        if (busy) return
         busy = true
-        uploadGroupAudio(file) { result ->
-            result.onSuccess { url ->
-                val user = auth.currentUser
-                if (user == null) { busy = false; status = "Qrupa qoşulmaq mümkün olmadı."; return@onSuccess }
-                val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to "", "audio_url" to url, "created_at" to FieldValue.serverTimestamp())
-                reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "🎙 Səs mesajı" }.take(180) }
-                db.collection("group_messages").add(data)
-                    .addOnSuccessListener { busy = false; reply = null; file.delete(); status = "" }
-                    .addOnFailureListener { busy = false; status = "Səs göndərilmədi: ${it.localizedMessage}" }
-            }.onFailure { busy = false; status = "Səs yüklənmədi: ${it.localizedMessage}" }
+        withGroupUser { user ->
+            uploadGroupAudio(file) { result ->
+                result.onSuccess { url ->
+                    val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to "", "audio_url" to url, "created_at" to FieldValue.serverTimestamp())
+                    reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "🎙 Səs mesajı" }.take(180) }
+                    db.collection("group_messages").add(data)
+                        .addOnSuccessListener { busy = false; reply = null; file.delete(); status = "" }
+                        .addOnFailureListener { busy = false; status = "Səs göndərilmədi: ${it.localizedMessage}" }
+                }.onFailure { busy = false; status = "Səs yüklənmədi: ${it.localizedMessage}" }
+            }
         }
     }
 
@@ -3045,11 +3066,20 @@ fun TexnoTelekomApp(
     val livePanel = remoteColor(selectedPalette?.second ?: designPanelHex, panel)
     val liveAccent = remoteColor(selectedPalette?.third ?: designAccentHex, accent)
 
-    LaunchedEffect(Unit) {
+    DisposableEffect(Unit) {
         val auth = FirebaseAuth.getInstance()
-        if (auth.currentUser != null) groupAuthReady = true
-        else auth.signInAnonymously().addOnSuccessListener { groupAuthReady = true }
-            .addOnFailureListener { groupAuthError = "Qrupa qoşulmaq mümkün olmadı: ${it.localizedMessage}" }
+        val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            groupAuthReady = firebaseAuth.currentUser != null
+            if (groupAuthReady) groupAuthError = ""
+        }
+        auth.addAuthStateListener(authListener)
+        if (auth.currentUser == null) {
+            auth.signInAnonymously()
+                .addOnFailureListener { error ->
+                    groupAuthError = "Qrupa giriş alınmadı: ${error.localizedMessage ?: "Firebase autentifikasiya xətası"}"
+                }
+        }
+        onDispose { auth.removeAuthStateListener(authListener) }
     }
 
     var availableUpdate by remember { mutableStateOf<ReleaseUpdate?>(null) }
