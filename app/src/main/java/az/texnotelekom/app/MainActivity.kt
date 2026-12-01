@@ -2199,50 +2199,103 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             )
         }
         selectedGroupMemberProfile?.let { member ->
-            AlertDialog(
+            Dialog(
                 onDismissRequest = { selectedGroupMemberProfile = null },
-                containerColor = Color(0xFF101326),
-                title = { Text("İSTİFADƏÇİ PROFİLİ", color = Color.White, fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                            .background(Brush.verticalGradient(listOf(Color(0xFF21164B), Color(0xFF111426))))
-                            .padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth(0.88f)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF130D2D), Color(0xFF080817), Color(0xFF100B27))))
+                        .border(1.5.dp, Color(0xFF8B45FF), RoundedCornerShape(26.dp))
+                        .padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("♟", color = Color(0xFF9B5CFF), fontSize = 23.sp)
+                        Text("  İstifadəçi Profili", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("✕", color = Color(0xFFB78AFF), fontSize = 23.sp, modifier = Modifier.clickable { selectedGroupMemberProfile = null }.padding(4.dp))
+                    }
+                    Box(
+                        Modifier.size(112.dp).clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(Color(0xFF2410A8), Color(0xFF090516))))
+                            .border(3.dp, Color(0xFF8B45FF), CircleShape),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(Modifier.size(88.dp).clip(CircleShape).background(Color(0xFF4320A0)).border(2.dp, Color(0xFF8B5CF6), CircleShape), contentAlignment = Alignment.Center) {
-                            Text(member.second.take(1).uppercase(), color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (member.first == ADMIN_UID) Text("👑", fontSize = 24.sp)
+                            Text(member.second.take(1).uppercase(), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black)
                         }
-                        Text(member.second, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(if (member.third) "● ONLAYN" else "○ OFLAYN", color = if (member.third) Color(0xFF72D99A) else Color.LightGray, fontSize = 13.sp)
-                        HorizontalDivider(color = Color(0xFF34304F))
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1C1C38)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("İstifadəçi adı", color = Color(0xFFB99AFF), modifier = Modifier.weight(1f))
-                            Text(member.second, color = Color.White, fontWeight = FontWeight.Medium)
+                    }
+                    Text(if (member.first == ADMIN_UID) "👑  ${member.second.uppercase()}" else member.second,
+                        color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                    Text(if (member.first == ADMIN_UID) "Qrup Admini" else "Qrup üzvü",
+                        color = Color(0xFFD8C5FF), fontSize = 12.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF4B16B8)).padding(horizontal = 12.dp, vertical = 4.dp))
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                            .background(Color(0xFF1B1738)).padding(13.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("👤", fontSize = 20.sp)
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text("İstifadəçi adı", color = Color(0xFFBDA4FF), fontSize = 12.sp)
+                                Text(member.second, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            }
                         }
-                        if (member.first != currentUid) {
-                            Button(
-                                onClick = {
-                                    setGroupUserBlocked(member.first, member.first !in blockedGroupUids)
-                                    selectedGroupMemberProfile = null
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (member.first in blockedGroupUids) Color(0xFF292A42) else Color(0xFF4A1630))
-                            ) {
-                                Text(if (member.first in blockedGroupUids) "BLOKDAN ÇIXAR" else "BLOK ET",
-                                    color = if (member.first in blockedGroupUids) Color(0xFF72D99A) else Color(0xFFFF737A),
-                                    fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("📅", fontSize = 20.sp)
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text("Qoşulma tarixi", color = Color(0xFFBDA4FF), fontSize = 12.sp)
+                                Text("Məlumat yoxdur", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("🟢", fontSize = 18.sp)
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text("Status", color = Color(0xFFBDA4FF), fontSize = 12.sp)
+                                Text(if (member.third) "Onlayn" else "Oflayn", color = Color.White, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
-                },
-                confirmButton = {
-                    TextButton(onClick = { selectedGroupMemberProfile = null }) {
-                        Text("BAĞLA", color = Color(0xFFB99AFF))
+                    @Composable
+                    fun ProfileAction(label: String, symbol: String, color: Color, action: () -> Unit) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+                                .background(color).clickable(onClick = action).padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(symbol, color = Color.White, fontSize = 19.sp)
+                            Text("   $label", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
+                    ProfileAction("Mesaj yaz", "●", Color(0xFF211A49)) {
+                        val lastMessage = messages.lastOrNull { it.uid == member.first }
+                        if (lastMessage != null) {
+                            reply = lastMessage
+                            selectedGroupMemberProfile = null
+                        } else {
+                            status = "Bu istifadəçinin qrupda cavab veriləcək mesajı tapılmadı."
+                        }
+                    }
+                    if (member.first != currentUid) {
+                        ProfileAction(if (member.first in blockedGroupUids) "Blokdan çıxar" else "Blok et", "⊘",
+                            Color(0xFF451522)) {
+                            setGroupUserBlocked(member.first, member.first !in blockedGroupUids)
+                            selectedGroupMemberProfile = null
+                        }
+                    }
+                    ProfileAction("Məlumat", "ⓘ", Color(0xFF211A49)) {
+                        status = "İstifadəçi: ${member.second} · ${if (member.third) "Onlayn" else "Oflayn"}"
+                    }
+                    ProfileAction("Bağla", "↩", Color(0xFF5520C8)) {
+                        selectedGroupMemberProfile = null
                     }
                 }
-            )
+            }
         }
         if (showBlockedUsersDialog) {
             AlertDialog(
@@ -2360,7 +2413,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         ) {
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(if (adminMessage) "MR_R3HB3R" else item.nickname, color = bubbleTextColor.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(if (adminMessage) "MR_R3HB3R" else item.nickname, color = bubbleTextColor.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { groupMembers.firstOrNull { it.first == item.uid }?.let { selectedGroupMemberProfile = it } })
                                     if (adminMessage) {
                                         Text(
                                             "👑 VIP ADMIN",
