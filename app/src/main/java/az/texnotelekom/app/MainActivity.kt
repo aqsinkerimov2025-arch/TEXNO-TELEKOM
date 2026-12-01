@@ -2255,10 +2255,12 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             AsyncImage(model = photoUrl, contentDescription = "Profil şəkli",
                                 modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
                         } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                if (member.first == ADMIN_UID) Text("👑", fontSize = 24.sp)
-                                Text(member.second.take(1).uppercase(), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black)
-                            }
+                            Image(
+                                painter = painterResource(R.drawable.app_icon),
+                                contentDescription = "TEXNO-TELEKOM loqosu",
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
                         }
                     }
                     if (member.first == currentUid) {
