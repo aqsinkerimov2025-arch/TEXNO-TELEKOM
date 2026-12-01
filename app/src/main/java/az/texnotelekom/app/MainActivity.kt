@@ -2054,7 +2054,21 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         val value = draft.trim()
         val user = auth.currentUser
         if (value.isBlank() || busy) return
-        if (user == null) { status = "Qrupa qoşulmaq mümkün olmadı."; return }
+        if (user == null) {
+            busy = true
+            status = "Qrupa giriş hazırlanır..."
+            auth.signInAnonymously()
+                .addOnSuccessListener {
+                    busy = false
+                    status = ""
+                    sendText()
+                }
+                .addOnFailureListener { error ->
+                    busy = false
+                    status = "Qrupa giriş alınmadı: ${error.localizedMessage ?: "Firebase autentifikasiya xətası"}"
+                }
+            return
+        }
         busy = true
         val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to value, "image_url" to "", "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
         reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { if (it.imageUrl.isNotBlank()) "📷 Şəkil" else "🎙 Səs mesajı" }.take(180) }
