@@ -2307,7 +2307,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         .background(Brush.verticalGradient(listOf(Color(0xFF130D2D), Color(0xFF080817), Color(0xFF100B27))))
                         .navigationBarsPadding()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 22.dp, vertical = 28.dp),
+                        .padding(horizontal = 22.dp, vertical = 28.dp)
+                        .padding(bottom = 88.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
