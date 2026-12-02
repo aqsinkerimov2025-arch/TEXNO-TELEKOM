@@ -2077,7 +2077,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     }
                     allGroupMessages = loadedMessages
                     messagesLoaded = true
-                } else if (error != null) status = "Mesajlar yüklənmədi: ${error.localizedMessage}"
+                } else if (error != null) { messagesLoaded = false }
             }
         onDispose {
             registration.remove()
