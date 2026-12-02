@@ -997,8 +997,7 @@ data class GroupChatMessage(val id: String, val uid: String, val nickname: Strin
 
 private data class ProgramReview(
     val id: String,
-    val uid: String,    val nickname: String,    val text: String,    val createdAt: Long,
-    val adminReply: String = ""
+    val uid: String,    val nickname: String,    val text: String,    val createdAt: Long,    val adminReply: String = ""
 )
 
 @Composable
@@ -1997,8 +1996,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            val mime = context.contentResolver.getType(uri).orEmpty()
-            if (mime.startsWith("video/")) uploadAndSendGroupVideo(uri) else uploadAndSendGroupImage(uri)        }
+            val mime = context.contentResolver.getType(uri).orEmpty()            if (mime.startsWith("video/")) uploadAndSendGroupVideo(uri) else uploadAndSendGroupImage(uri)        }
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         if (bitmap != null) {
@@ -2996,9 +2994,10 @@ fun TexnoTelekomApp(
     var showFeedback by remember { mutableStateOf(false) }
     var showClearFeedbackConfirm by remember { mutableStateOf(false) }
     val feedbackItems = remember { mutableStateListOf<String>() }
-    fun startFeedbackRecording() {        try {
-            val file = File(context.cacheDir, "feedback_voice_${System.currentTimeMillis()}.m4a")            val recorder = createGroupVoiceRecorder(context)
-            recorder.setAudioSource(MediaRecorder.AudioSource.MIC); recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+    fun startFeedbackRecording() {
+        try {
+            val file = File(context.cacheDir, "feedback_voice_${System.currentTimeMillis()}.m4a")
+            val recorder = createGroupVoiceRecorder(context)            recorder.setAudioSource(MediaRecorder.AudioSource.MIC); recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); recorder.setAudioEncodingBitRate(96000)
             recorder.setAudioSamplingRate(44100); recorder.setOutputFile(file.absolutePath)
             recorder.prepare(); recorder.start()
@@ -3997,8 +3996,7 @@ fun TexnoTelekomApp(
                 error = "Yeniliklər oxunmadı: ${it.localizedMessage}"            }
     }
     fun clearForm() {
-        name = ""; category = ""; version = ""; description = ""; link = ""
-        fileSize = "0 MB"; editingId = null; currentIcon = ""; pickedImage = null; programSticker = null; currentProgramStickerUrl = ""; currentProgramStickerMime = ""
+        name = ""; category = ""; version = ""; description = ""; link = ""        fileSize = "0 MB"; editingId = null; currentIcon = ""; pickedImage = null; programSticker = null; currentProgramStickerUrl = ""; currentProgramStickerMime = ""
     }
 
     fun clearGameForm() { gameName = ""; gameVersion = ""; gameDescription = ""; gameLink = ""; gameImage = null; gameImageUrl = ""; editingGameId = null; showGameForm = false }
@@ -4997,8 +4995,7 @@ fun TexnoTelekomApp(
                                 if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {                                        OutlinedButton(
                                             onClick = {
-                                                name = app.name
-                                                category = app.category
+                                                name = app.name                                                category = app.category
                                                 version = app.version
                                                 description = app.description
                                                 link = app.downloadUrl
@@ -5997,8 +5994,7 @@ fun TexnoTelekomApp(
                             fontSize = 22.sp,                            maxLines = 1
                         )
                         Text(
-                            tab.second,
-                            color = if (selectedBottomTab == index) Color(0xFF168BFF) else Color(0xFF8993A9),
+                            tab.second,                            color = if (selectedBottomTab == index) Color(0xFF168BFF) else Color(0xFF8993A9),
                             fontSize = 8.sp,
                             maxLines = 1,
                             softWrap = false,
