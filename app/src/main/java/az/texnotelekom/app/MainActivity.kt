@@ -2094,11 +2094,11 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         } else {
             messagesLoaded = false
             val registration = db.collection("group_messages")
-                .orderBy("created_at", com.google.firebase.firestore.Query.Direction.ASCENDING)
+                .orderBy("created_at", com.google.firebase.firestore.Query.Direction.DESCENDING)
                 .limit(200)
                 .addSnapshotListener { snap, error ->
                     if (error == null && snap != null) {
-                        val loadedMessages = snap.documents.map { d ->
+                        val loadedMessages = snap.documents.asReversed().map { d ->
                             GroupChatMessage(
                                 d.id, d.getString("uid") ?: "", d.getString("nickname") ?: "İstifadəçi",
                                 d.getString("text") ?: "", d.getString("image_url") ?: "", d.getString("audio_url") ?: "", d.getString("video_url") ?: "",
