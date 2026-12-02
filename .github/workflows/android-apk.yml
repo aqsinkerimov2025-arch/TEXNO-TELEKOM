@@ -88,3 +88,5 @@ jobs:
             --title "TEXNO-TELEKOM ${APP_VERSION}" \
             --notes "$RELEASE_NOTES" \
             --latest
+
+# Rebuild APK after fixing feedback recorder Kotlin syntax
