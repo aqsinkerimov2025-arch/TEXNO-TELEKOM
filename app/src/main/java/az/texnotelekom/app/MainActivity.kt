@@ -1658,6 +1658,10 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         }
     }
     var status by remember { mutableStateOf("") }
+    var groupAuthInProgress by remember { mutableStateOf(false) }
+    var pendingGroupUserCallbacks by remember {
+        mutableStateOf<List<(com.google.firebase.auth.FirebaseUser) -> Unit>>(emptyList())
+    }
     fun withGroupUser(onReady: (com.google.firebase.auth.FirebaseUser) -> Unit) {
         val existingUser = auth.currentUser
         if (existingUser != null) {
@@ -1665,23 +1669,37 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             onReady(existingUser)
             return
         }
+        pendingGroupUserCallbacks = pendingGroupUserCallbacks + onReady
+        if (groupAuthInProgress) return
+        groupAuthInProgress = true
         status = "Qrupa giriş hazırlanır..."
         auth.signInAnonymously()
             .addOnSuccessListener { result ->
+                groupAuthInProgress = false
                 val signedInUser = result.user ?: auth.currentUser
                 if (signedInUser == null) {
                     busy = false
+                    pendingGroupUserCallbacks = emptyList()
                     status = "Firebase hesabı yaradılmadı. Bir az sonra yenidən cəhd edin."
                 } else {
                     accountUid = signedInUser.uid
                     status = ""
-                    onReady(signedInUser)
+                    val callbacks = pendingGroupUserCallbacks
+                    pendingGroupUserCallbacks = emptyList()
+                    callbacks.forEach { callback -> callback(signedInUser) }
                 }
             }
             .addOnFailureListener { error ->
+                groupAuthInProgress = false
                 busy = false
+                pendingGroupUserCallbacks = emptyList()
                 status = "Qrupa giriş alınmadı: ${error.localizedMessage ?: "Firebase autentifikasiya xətası"}"
             }
+    }
+    LaunchedEffect(Unit) {
+        if (auth.currentUser == null) {
+            withGroupUser { /* Firebase identity is ready; message loading follows accountUid. */ }
+        }
     }
     val messages = remember { mutableStateListOf<GroupChatMessage>() }
     val messageListState = rememberLazyListState()
