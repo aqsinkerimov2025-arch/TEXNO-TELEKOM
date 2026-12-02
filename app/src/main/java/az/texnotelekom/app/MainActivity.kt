@@ -3073,12 +3073,8 @@ fun TexnoTelekomApp(
             if (groupAuthReady) groupAuthError = ""
         }
         auth.addAuthStateListener(authListener)
-        if (auth.currentUser == null) {
-            auth.signInAnonymously()
-                .addOnFailureListener { error ->
-                    groupAuthError = "Qrupa giriş alınmadı: ${error.localizedMessage ?: "Firebase autentifikasiya xətası"}"
-                }
-        }
+        // Do not start anonymous sign-in globally: it can race with the admin
+        // email/password sign-in and replace the active Firebase user.
         onDispose { auth.removeAuthStateListener(authListener) }
     }
 
