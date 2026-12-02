@@ -214,4 +214,4 @@ service cloud.firestore {
     }
   }
 }
-// Trigger rules deployment after Firebase config was registered.
+// Re-deploy current group access rules to the texno-telekom Firebase project.
