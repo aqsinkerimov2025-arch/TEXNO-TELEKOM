@@ -997,8 +997,7 @@ data class GroupChatMessage(val id: String, val uid: String, val nickname: Strin
 
 private data class ProgramReview(
     val id: String,
-    val uid: String,    val nickname: String,    val text: String,
-    val createdAt: Long,
+    val uid: String,    val nickname: String,    val text: String,    val createdAt: Long,
     val adminReply: String = ""
 )
 
@@ -1995,10 +1994,11 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             }
         }
     }
-    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->        if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }            val mime = context.contentResolver.getType(uri).orEmpty()
-            if (mime.startsWith("video/")) uploadAndSendGroupVideo(uri) else uploadAndSendGroupImage(uri)
-        }
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            if (mime.startsWith("video/")) uploadAndSendGroupVideo(uri) else uploadAndSendGroupImage(uri)        }
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         if (bitmap != null) {
@@ -2997,8 +2997,7 @@ fun TexnoTelekomApp(
     var showClearFeedbackConfirm by remember { mutableStateOf(false) }
     val feedbackItems = remember { mutableStateListOf<String>() }
     fun startFeedbackRecording() {        try {
-            val file = File(context.cacheDir, "feedback_voice_${System.currentTimeMillis()}.m4a")
-            val recorder = createGroupVoiceRecorder(context)
+            val file = File(context.cacheDir, "feedback_voice_${System.currentTimeMillis()}.m4a")            val recorder = createGroupVoiceRecorder(context)
             recorder.setAudioSource(MediaRecorder.AudioSource.MIC); recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); recorder.setAudioEncodingBitRate(96000)
             recorder.setAudioSamplingRate(44100); recorder.setOutputFile(file.absolutePath)
@@ -3997,7 +3996,6 @@ fun TexnoTelekomApp(
                 clearingUpdates = false
                 error = "Yeniliklər oxunmadı: ${it.localizedMessage}"            }
     }
-
     fun clearForm() {
         name = ""; category = ""; version = ""; description = ""; link = ""
         fileSize = "0 MB"; editingId = null; currentIcon = ""; pickedImage = null; programSticker = null; currentProgramStickerUrl = ""; currentProgramStickerMime = ""
@@ -4997,8 +4995,7 @@ fun TexnoTelekomApp(
                                     enabled = app.downloadUrl.isNotBlank(),                                    modifier = Modifier.fillMaxWidth()
                                 ) { Text("YÜKLƏ") }
                                 if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        OutlinedButton(
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {                                        OutlinedButton(
                                             onClick = {
                                                 name = app.name
                                                 category = app.category
@@ -5997,8 +5994,7 @@ fun TexnoTelekomApp(
                     ) {
                         Text(
                             tab.first,
-                            fontSize = 22.sp,
-                            maxLines = 1
+                            fontSize = 22.sp,                            maxLines = 1
                         )
                         Text(
                             tab.second,
