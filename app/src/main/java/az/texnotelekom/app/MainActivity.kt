@@ -997,8 +997,7 @@ data class GroupChatMessage(val id: String, val uid: String, val nickname: Strin
 
 private data class ProgramReview(
     val id: String,
-    val uid: String,
-    val nickname: String,
+    val uid: String,    val nickname: String,
     val text: String,
     val createdAt: Long,
     val adminReply: String = ""
@@ -1997,8 +1996,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             }
         }
     }
-    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->        if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             val mime = context.contentResolver.getType(uri).orEmpty()
             if (mime.startsWith("video/")) uploadAndSendGroupVideo(uri) else uploadAndSendGroupImage(uri)
@@ -2997,8 +2995,7 @@ fun TexnoTelekomApp(
             delay(100)
         }
     }
-    var showFeedback by remember { mutableStateOf(false) }
-    var showClearFeedbackConfirm by remember { mutableStateOf(false) }
+    var showFeedback by remember { mutableStateOf(false) }    var showClearFeedbackConfirm by remember { mutableStateOf(false) }
     val feedbackItems = remember { mutableStateListOf<String>() }
     fun startFeedbackRecording() {
         try {
@@ -3997,8 +3994,7 @@ fun TexnoTelekomApp(
                             clearingUpdates = false
                             error = "Təmizləmək alınmadı: ${it.localizedMessage}"
                         }
-                }
-            }
+                }            }
             .addOnFailureListener {
                 clearingUpdates = false
                 error = "Yeniliklər oxunmadı: ${it.localizedMessage}"
@@ -4997,8 +4993,7 @@ fun TexnoTelekomApp(
                                     onClick = {
                                         if (app.downloadUrl.isBlank()) {
                                             error = "Bu proqram üçün yükləmə linki əlavə edilməyib."
-                                        } else {
-                                            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.downloadUrl))) }
+                                        } else {                                            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app.downloadUrl))) }
                                             catch (_: Exception) { error = "Yükləmə linki açıla bilmədi." }
                                         }
                                     },
@@ -5677,6 +5672,94 @@ fun TexnoTelekomApp(
                     HomeDesignCard("🎮", "OYUNLAR", Modifier.weight(1f)) { selectedBottomTab = 2; showGames = true; showPrograms = false; showPhoneInfo = false; showPhoneInfoFeed = false; showFeedback = false }
                     HomeDesignCard("💬", "ADMİNLƏ-ƏLAQƏ", Modifier.weight(1f)) { selectedBottomTab = 3; showPrograms = false; showGames = false; showPhoneInfo = false; showPhoneInfoFeed = false; adminEntry = null; showFeedback = true }
                 }
+                // Ana səhifədə son paylaşımları göstərən Yeniliklər bölməsi.
+                run {
+                    val homeUpdateTypes = setOf("program", "game", "phone_info", "program_added", "program_updated", "game_added", "game_updated", "phone_info_added", "phone_info_updated")
+                    val homeUpdates = appNoticeItems.filter { it.second.second in homeUpdateTypes }.take(3)
+                    Spacer(Modifier.height(18.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("✨ Yeniliklər", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(
+                            "Hamısına bax  →",
+                            color = Color(0xFF20B8FF),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable {
+                                showPhoneInfo = true
+                                showPhoneInfoFeed = false
+                                showPrograms = false
+                                showGames = false
+                            }
+                        )
+                    }
+                    if (homeUpdates.isEmpty()) {
+                        Text("Hələ yeni paylaşım yoxdur.", color = Color(0xFFCBD6EB), fontSize = 12.sp,
+                            modifier = Modifier.padding(vertical = 8.dp))
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            homeUpdates.forEach { entry ->
+                                val update = entry.second.first
+                                val type = entry.second.second
+                                val icon = when {
+                                    type.startsWith("phone_info") -> "📰"
+                                    type.startsWith("game") -> "🎮"
+                                    else -> "📱"
+                                }
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().clickable {
+                                        when (type) {
+                                            "phone_info", "phone_info_added", "phone_info_updated" -> {
+                                                showPhoneInfoFeed = true
+                                                showPhoneInfo = false
+                                                showPrograms = false
+                                                showGames = false
+                                            }
+                                            "game", "game_added", "game_updated" -> {
+                                                showGames = true
+                                                showPrograms = false
+                                                showPhoneInfo = false
+                                                selectedBottomTab = 1
+                                            }
+                                            else -> {
+                                                showPrograms = true
+                                                showGames = false
+                                                showPhoneInfo = false
+                                                selectedBottomTab = 1
+                                            }
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))
+                                ) {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
+                                                .background(Color(0xFF172B50)),
+                                            contentAlignment = Alignment.Center
+                                        ) { Text(icon, fontSize = 22.sp) }
+                                        Column(Modifier.weight(1f).padding(start = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text(update.first, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                            Text(update.second, color = Color(0xFFB8C5DC), fontSize = 11.sp, maxLines = 2,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                            if (update.third > 0L) Text(
+                                                java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale("az")).format(java.util.Date(update.third)),
+                                                color = Color(0xFF8FA3C7), fontSize = 10.sp
+                                            )
+                                        }
+                                        Text("›", color = Color(0xFF20B8FF), fontSize = 27.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (weeklyHitPrograms.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -5997,8 +6080,7 @@ private fun DeviceBlockAdminPanel(db: FirebaseFirestore) {
                 focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                 focusedBorderColor = Color(0xFFFFD36A), unfocusedBorderColor = Color(0xFF64748B),
                 focusedLabelColor = Color(0xFFFFD36A), unfocusedLabelColor = Color(0xFFB8C5DC)
-            )
-        )
+            )        )
         Text("Bloklama müddəti", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(0 to "Daimi", 1 to "1 gün", 7 to "7 gün", 30 to "30 gün").forEach { option ->
@@ -6477,4 +6559,3 @@ private fun ModerationAdminPanel() {
         if (status.isNotBlank()) Text(status, color = Color(0xFFFFD36A), fontSize = 12.sp)
     }
 }
-
