@@ -2997,7 +2997,9 @@ fun TexnoTelekomApp(
     fun startFeedbackRecording() {
         try {
             val file = File(context.cacheDir, "feedback_voice_${System.currentTimeMillis()}.m4a")
-            val recorder = createGroupVoiceRecorder(context)            recorder.setAudioSource(MediaRecorder.AudioSource.MIC); recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            val recorder = createGroupVoiceRecorder(context)
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); recorder.setAudioEncodingBitRate(96000)
             recorder.setAudioSamplingRate(44100); recorder.setOutputFile(file.absolutePath)
             recorder.prepare(); recorder.start()
