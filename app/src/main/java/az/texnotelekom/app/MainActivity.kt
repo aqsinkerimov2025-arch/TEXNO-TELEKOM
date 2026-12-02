@@ -1781,13 +1781,18 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     }
     var showManagementPanel by remember { mutableStateOf(false) }
     var bubbleStyle by remember { mutableStateOf("default") }
-    LaunchedEffect(Unit) {
-        db.collection("group_settings").document("bubble_style")
-            .addSnapshotListener { doc, error ->
-                if (error == null && doc != null && doc.exists()) {
-                    bubbleStyle = doc.getString("style") ?: "default"
+    DisposableEffect(accountUid) {
+        if (accountUid.isBlank()) {
+            onDispose { }
+        } else {
+            val registration = db.collection("group_settings").document("bubble_style")
+                .addSnapshotListener { doc, error ->
+                    if (error == null && doc != null && doc.exists()) {
+                        bubbleStyle = doc.getString("style") ?: "default"
+                    }
                 }
-            }
+            onDispose { registration.remove() }
+        }
     }
 
     var groupSubtitle by remember { mutableStateOf("Ümumi söhbət") }
@@ -1809,7 +1814,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     var exceptionUidDraft by remember { mutableStateOf("") }
     var showExceptionDialog by remember { mutableStateOf(false) }
     var removedUsersCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(accountUid) {
+        if (accountUid.isBlank()) return@LaunchedEffect
         db.collection("group_settings").document("group_subtitle").get()
             .addOnSuccessListener { doc ->
                 groupSubtitle = doc.getString("text") ?: "Ümumi söhbət"
@@ -1888,7 +1894,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     var rulesDraft by remember { mutableStateOf("") }
     var showRulesEditor by remember { mutableStateOf(false) }
     var rulesSaving by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(accountUid) {
+        if (accountUid.isBlank()) return@LaunchedEffect
         db.collection("group_settings").document("rules").get()
             .addOnSuccessListener { doc ->
                 val saved = doc.getString("text")
@@ -2061,27 +2068,36 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         }
     }
 
-    DisposableEffect(Unit) {
-        val registration = db.collection("group_messages")
-            .orderBy("created_at", com.google.firebase.firestore.Query.Direction.ASCENDING)
-            .limit(200)
-            .addSnapshotListener { snap, error ->
-                if (error == null && snap != null) {
-                    val loadedMessages = snap.documents.map { d ->
-                        GroupChatMessage(
-                            d.id, d.getString("uid") ?: "", d.getString("nickname") ?: "İstifadəçi",
-                            d.getString("text") ?: "", d.getString("image_url") ?: "", d.getString("audio_url") ?: "", d.getString("video_url") ?: "",
-                            d.getTimestamp("created_at")?.toDate()?.time ?: 0L,
-                            d.getString("reply_to_id") ?: "", d.getString("reply_to_nickname") ?: "", d.getString("reply_to_text") ?: ""
-                        )
+    DisposableEffect(accountUid) {
+        if (accountUid.isBlank()) {
+            messagesLoaded = false
+            allGroupMessages = emptyList()
+            onDispose { }
+        } else {
+            messagesLoaded = false
+            val registration = db.collection("group_messages")
+                .orderBy("created_at", com.google.firebase.firestore.Query.Direction.ASCENDING)
+                .limit(200)
+                .addSnapshotListener { snap, error ->
+                    if (error == null && snap != null) {
+                        val loadedMessages = snap.documents.map { d ->
+                            GroupChatMessage(
+                                d.id, d.getString("uid") ?: "", d.getString("nickname") ?: "İstifadəçi",
+                                d.getString("text") ?: "", d.getString("image_url") ?: "", d.getString("audio_url") ?: "", d.getString("video_url") ?: "",
+                                d.getTimestamp("created_at")?.toDate()?.time ?: 0L,
+                                d.getString("reply_to_id") ?: "", d.getString("reply_to_nickname") ?: "", d.getString("reply_to_text") ?: ""
+                            )
+                        }
+                        allGroupMessages = loadedMessages
+                        messagesLoaded = true
+                    } else if (error != null) {
+                        messagesLoaded = false
                     }
-                    allGroupMessages = loadedMessages
-                    messagesLoaded = true
-                } else if (error != null) { messagesLoaded = false }
+                }
+            onDispose {
+                registration.remove()
+                try { recorder?.stop(); recorder?.release() } catch (_: Exception) { }
             }
-        onDispose {
-            registration.remove()
-            try { recorder?.stop(); recorder?.release() } catch (_: Exception) { }
         }
     }
     fun sendText() {
