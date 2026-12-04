@@ -5501,8 +5501,9 @@ fun TexnoTelekomApp(
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf(
                         Triple("⌂", "Dəhliz", "home"),
@@ -5511,8 +5512,8 @@ fun TexnoTelekomApp(
                         Triple("♙", "Kabinet", "profile"),
                         Triple("⚙", "Parametrlər", "settings")
                     ).forEach { item ->
-                        Card(
-                            Modifier.width(92.dp).height(72.dp).clickable {
+                        Column(
+                            modifier = Modifier.weight(1f).clickable {
                                 when (item.third) {
                                     "home" -> { selectedBottomTab = 0; showGroupChat = false; showSettings = false }
                                     "messages" -> { showGroupChat = true; showAppUpdates = false }
@@ -5521,17 +5522,27 @@ fun TexnoTelekomApp(
                                     "settings" -> { showSettings = true; settingsSelected = null; showGroupChat = false }
                                 }
                             },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B39))
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Column(
-                                Modifier.fillMaxSize().padding(7.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                            Box(
+                                Modifier.size(48.dp)
+                                    .background(Color(0xFF10101B), CircleShape)
+                                    .border(1.dp, Color(0xFF7437B8), CircleShape),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(item.first, color = Color(0xFF43B8FF), fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                Text(item.second, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(item.first, color = Color(0xFFC78BFF), fontSize = 23.sp, fontWeight = FontWeight.Bold)
                             }
+                            Text(
+                                item.second,
+                                color = Color.White,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 }
