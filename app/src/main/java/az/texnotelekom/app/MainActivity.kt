@@ -1131,6 +1131,37 @@ private fun AdminReviewInboxTopBadge() {
 }
 
 @Composable
+private fun AdminMessagesTopBadge() {
+    val db = remember { FirebaseFirestore.getInstance() }
+    var total by remember { mutableIntStateOf(0) }
+    DisposableEffect(Unit) {
+        var program = 0
+        var info = 0
+        var feedback = 0
+        fun update() { total = program + info + feedback }
+        val a = db.collection("program_reviews").addSnapshotListener { snap, _ ->
+            program = snap?.documents.orEmpty().count { it.getBoolean("admin_read") == false }; update()
+        }
+        val b = db.collection("phone_info_reviews").addSnapshotListener { snap, _ ->
+            info = snap?.documents.orEmpty().count { it.getBoolean("admin_read") != true }; update()
+        }
+        val d = db.collection("admin_feedback").addSnapshotListener { snap, _ ->
+            feedback = snap?.documents.orEmpty().count { it.getBoolean("admin_read") != true }; update()
+        }
+        onDispose { a.remove(); b.remove(); d.remove() }
+    }
+    Box(contentAlignment = Alignment.TopEnd) {
+        Text("✉", color = Color(0xFFC78BFF), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        if (total > 0) {
+            Box(Modifier.offset(x = 11.dp, y = (-8).dp).sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+                .clip(CircleShape).background(Color(0xFFFF3B5C)).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                Text(if (total > 99) "99+" else total.toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+}
+
+@Composable
 private fun AdminMessagesCategories(onReviews: () -> Unit, onFeedback: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     var reviewCount by remember { mutableIntStateOf(0) }
@@ -5642,7 +5673,8 @@ fun TexnoTelekomApp(
                                     .border(1.dp, Color(0xFF7437B8), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(item.first, color = Color(0xFFC78BFF), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                                if (item.third == "messages") AdminMessagesTopBadge()
+                                else Text(item.first, color = Color(0xFFC78BFF), fontSize = 23.sp, fontWeight = FontWeight.Bold)
                             }
                             Text(
                                 item.second,
