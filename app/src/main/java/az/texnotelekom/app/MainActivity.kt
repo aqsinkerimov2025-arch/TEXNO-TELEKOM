@@ -3402,6 +3402,7 @@ fun TexnoTelekomApp(
     var appUpdateType by remember { mutableStateOf("app_feature") }
     var showPhoneInfoFeed by remember { mutableStateOf(false) }
     var showAdminReviewInbox by remember { mutableStateOf(false) }
+    var showAdminMessagesHub by remember { mutableStateOf(false) }
     var selectedPhoneInfoId by remember { mutableStateOf<String?>(null) }
     val texnoInfoLogo = remember {
         BitmapFactory.decodeResource(context.resources, R.drawable.texno_telekom_program_logo).asImageBitmap()
@@ -3418,9 +3419,11 @@ fun TexnoTelekomApp(
 
     var notificationProgramId by remember { mutableStateOf<String?>(null) }
     val notificationItemBringIntoView = remember { BringIntoViewRequester() }
-    BackHandler(enabled = showAdminReviewInbox || showPhoneInfoFeed || showAppUpdates || showPrograms || showProgramArchive || showGames || showFeedback || showAbout || showSecurity || showSettings) {
+    BackHandler(enabled = showAdminMessagesHub || showAdminReviewInbox || showPhoneInfoFeed || showAppUpdates || showPrograms || showProgramArchive || showGames || showFeedback || showAbout || showSecurity || showSettings) {
         // Mesajlar ekranından telefonun sistem geri düyməsi ilə birbaşa Əsas səhifəyə qayıt.
-        if (showAdminReviewInbox) {
+        if (showAdminMessagesHub) {
+            showAdminMessagesHub = false
+        } else if (showAdminReviewInbox) {
             showAdminReviewInbox = false
             selectedBottomTab = 0
         } else if (showProgramArchive) {
@@ -4565,6 +4568,18 @@ fun TexnoTelekomApp(
                 GroupManagementAdminPanel()
             }
         } else if (showFeedback) {
+            LaunchedEffect(loggedIn) {
+                if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                    db.collection("admin_feedback").get().addOnSuccessListener { snap ->
+                        val unread = snap.documents.filter { it.getBoolean("admin_read") != true }
+                        unread.chunked(400).forEach { chunk ->
+                            val batch = db.batch()
+                            chunk.forEach { batch.update(it.reference, "admin_read", true) }
+                            batch.commit()
+                        }
+                    }
+                }
+            }
             Column(
                 Modifier.fillMaxSize().background(
                     Brush.linearGradient(
@@ -4877,16 +4892,23 @@ fun TexnoTelekomApp(
             }
         }
         Column(Modifier.fillMaxSize()) {
-            if (showAdminReviewInbox && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+            if (showAdminMessagesHub && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showAdminMessagesHub = false }.padding(end = 14.dp))
+                        Text("MESAJLAR", color = Color(0xFFFFD36A), fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    }
+                    AdminMessagesCategories(
+                        onReviews = { showAdminMessagesHub = false; showAdminReviewInbox = true },
+                        onFeedback = { showAdminMessagesHub = false; showFeedback = true }
+                    )
+                }
+            } else if (showAdminReviewInbox && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 16.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showAdminReviewInbox = false }.padding(end = 14.dp))
                         Text("RƏYLƏR VƏ MESAJLAR", color = Color(0xFFFFD36A), fontSize = 20.sp, fontWeight = FontWeight.Black)
                     }
-                    AdminMessagesCategories(
-                        onReviews = { },
-                        onFeedback = { showAdminReviewInbox = false; showFeedback = true }
-                    )
                     AdminReviewInbox()
                 }
             } else if (showPhoneInfoFeed) {
@@ -5604,7 +5626,7 @@ fun TexnoTelekomApp(
                                     "messages" -> {
                                         showAppUpdates = false
                                         showGroupChat = false
-                                        showAdminReviewInbox = true
+                                        showAdminMessagesHub = true
                                     }
                                     "updates" -> { showAppUpdates = true; showGroupChat = false; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
                                     "profile" -> { selectedBottomTab = 4; showGroupChat = false }
