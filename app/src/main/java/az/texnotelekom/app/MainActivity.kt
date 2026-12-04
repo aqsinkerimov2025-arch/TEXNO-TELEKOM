@@ -6018,19 +6018,32 @@ fun TexnoTelekomApp(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF080D1E), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                    .border(1.dp, Color(0xFF263B60), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                    .background(Color(0xFF08070D), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                    .border(1.dp, Color(0xFF3B245D), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                     .navigationBarsPadding()
-                    .padding(horizontal = 4.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                    .padding(horizontal = 5.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val tabs = listOf("🏠" to "Əsas səhifə", "📱" to "Kateqoriyalar", "⭐" to "Favorilər", (if (isAuthorizedDevice) "🛠️" to "Admin Paneli" else "💬" to "Adminlə əlaqə"), "👤" to "Profil")
+                val tabs = listOf("🏠" to "Əsas", "📱" to "Kateqoriya", "⭐" to "Favorilər", (if (isAuthorizedDevice) "🛠️" to "Admin" else "💬" to "Əlaqə"), "👤" to "Profil")
                 tabs.forEachIndexed { index, tab ->
+                    val selected = selectedBottomTab == index
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .height(58.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                if (selected) Brush.verticalGradient(
+                                    listOf(Color(0xFF9B20FF), Color(0xFF6500C8), Color(0xFF42008F))
+                                ) else Brush.verticalGradient(
+                                    listOf(Color(0xFF15121D), Color(0xFF09080F))
+                                )
+                            )
+                            .then(
+                                if (selected) Modifier.border(1.dp, Color(0xFFC77BFF), RoundedCornerShape(16.dp))
+                                else Modifier
+                            )
                             .clickable {
                                 if (index == 3 && isAuthorizedDevice) {
                                     adminPanelAuthenticated = false
@@ -6070,19 +6083,23 @@ fun TexnoTelekomApp(
                                 }
                                 if (index == 3 && !isAuthorizedDevice) showFeedback = true
                             }
-                            .padding(horizontal = 1.dp, vertical = 5.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                            .padding(horizontal = 1.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
                             tab.first,
-                            fontSize = 22.sp,                            maxLines = 1
+                            fontSize = 20.sp,
+                            maxLines = 1
                         )
                         Text(
-                            tab.second,                            color = if (selectedBottomTab == index) Color(0xFF168BFF) else Color(0xFF8993A9),
+                            tab.second,
+                            color = if (selected) Color.White else Color(0xFFB8B2C5),
                             fontSize = 8.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1,
                             softWrap = false,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.fillMaxWidth()
                         )
