@@ -5624,15 +5624,6 @@ fun TexnoTelekomApp(
                         Text("TEXNO-TELEKOM", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
                         Text("Texnologiya dünyası bir yerdə", color = Color(0xFF9DBCEB), fontSize = 11.sp)
                     }
-                    Box(
-                        Modifier.clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFF102B57))
-                            .border(1.dp, Color(0xFF168BFF), RoundedCornerShape(14.dp))
-                            .clickable { showAppUpdates = true; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
-                    ) {
-                        Text("🔔", fontSize = 20.sp)
-                    }
                 }
                 Box(
                     Modifier.fillMaxWidth().padding(bottom = 16.dp)
@@ -5687,18 +5678,25 @@ fun TexnoTelekomApp(
                             ) {
                                 Box(
                                     Modifier.size(52.dp)
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(Color(0xFF102D63), Color(0xFF11102E))
-                                            ),
-                                            CircleShape
-                                        )
-                                        .border(
-                                            1.dp,
-                                            Brush.linearGradient(
-                                                listOf(Color(0xFF00CFFF), Color(0xFF8246FF))
-                                            ),
-                                            CircleShape
+                                        .then(
+                                            if (item.third == "updates") Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(Color(0xFF102B57))
+                                                .border(1.dp, Color(0xFF168BFF), RoundedCornerShape(14.dp))
+                                            else Modifier
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(Color(0xFF102D63), Color(0xFF11102E))
+                                                    ),
+                                                    CircleShape
+                                                )
+                                                .border(
+                                                    1.dp,
+                                                    Brush.linearGradient(
+                                                        listOf(Color(0xFF00CFFF), Color(0xFF8246FF))
+                                                    ),
+                                                    CircleShape
+                                                )
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
