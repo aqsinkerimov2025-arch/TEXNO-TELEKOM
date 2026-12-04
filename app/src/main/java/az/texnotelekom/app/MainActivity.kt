@@ -1131,6 +1131,46 @@ private fun AdminReviewInboxTopBadge() {
 }
 
 @Composable
+private fun AdminMessagesCategories(onReviews: () -> Unit, onFeedback: () -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    var reviewCount by remember { mutableIntStateOf(0) }
+    var feedbackCount by remember { mutableIntStateOf(0) }
+    DisposableEffect(Unit) {
+        var p = 0
+        var i = 0
+        fun updateReviews() { reviewCount = p + i }
+        val a = db.collection("program_reviews").addSnapshotListener { snap, _ ->
+            p = snap?.documents.orEmpty().count { it.getBoolean("admin_read") == false }; updateReviews()
+        }
+        val b = db.collection("phone_info_reviews").addSnapshotListener { snap, _ ->
+            i = snap?.documents.orEmpty().count { it.getBoolean("admin_read") != true }; updateReviews()
+        }
+        val d = db.collection("admin_feedback").addSnapshotListener { snap, _ ->
+            feedbackCount = snap?.documents.orEmpty().count { it.getBoolean("admin_read") != true }
+        }
+        onDispose { a.remove(); b.remove(); d.remove() }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(Modifier.fillMaxWidth().clickable(onClick = onReviews), colors = CardDefaults.cardColors(containerColor = Color(0xFF17345B)), shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("📝", fontSize = 23.sp)
+                Text("Rəylər və mesajlar", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                if (reviewCount > 0) Text(reviewCount.toString(), color = Color.White, fontWeight = FontWeight.Black, modifier = Modifier.clip(CircleShape).background(Color(0xFFE53955)).padding(horizontal = 9.dp, vertical = 5.dp))
+                Text("  ›", color = Color.White, fontSize = 24.sp)
+            }
+        }
+        Card(Modifier.fillMaxWidth().clickable(onClick = onFeedback), colors = CardDefaults.cardColors(containerColor = Color(0xFF17345B)), shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("💬", fontSize = 23.sp)
+                Text("Adminlə əlaqə", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                if (feedbackCount > 0) Text(feedbackCount.toString(), color = Color.White, fontWeight = FontWeight.Black, modifier = Modifier.clip(CircleShape).background(Color(0xFFE53955)).padding(horizontal = 9.dp, vertical = 5.dp))
+                Text("  ›", color = Color.White, fontSize = 24.sp)
+            }
+        }
+    }
+}
+
+@Composable
 private fun AdminReviewInboxHomeCard(onClick: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     var unreadCount by remember { mutableIntStateOf(0) }
@@ -4843,6 +4883,10 @@ fun TexnoTelekomApp(
                         Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showAdminReviewInbox = false }.padding(end = 14.dp))
                         Text("RƏYLƏR VƏ MESAJLAR", color = Color(0xFFFFD36A), fontSize = 20.sp, fontWeight = FontWeight.Black)
                     }
+                    AdminMessagesCategories(
+                        onReviews = { },
+                        onFeedback = { showAdminReviewInbox = false; showFeedback = true }
+                    )
                     AdminReviewInbox()
                 }
             } else if (showPhoneInfoFeed) {
@@ -5541,25 +5585,26 @@ fun TexnoTelekomApp(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf(
+                    (if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) listOf(
                         Triple("⌂", "Dəhliz", "home"),
                         Triple("✉", "Mesajlar", "messages"),
                         Triple("♢", "Bildirişlər", "updates"),
                         Triple("♙", "Kabinet", "profile"),
                         Triple("⚙", "Parametrlər", "settings")
-                    ).forEach { item ->
+                    ) else listOf(
+                        Triple("⌂", "Dəhliz", "home"),
+                        Triple("♢", "Bildirişlər", "updates"),
+                        Triple("♙", "Kabinet", "profile"),
+                        Triple("⚙", "Parametrlər", "settings")
+                    )).forEach { item ->
                         Column(
                             modifier = Modifier.weight(1f).clickable {
                                 when (item.third) {
                                     "home" -> { selectedBottomTab = 0; showGroupChat = false; showSettings = false }
                                     "messages" -> {
                                         showAppUpdates = false
-                                        if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
-                                            showGroupChat = false
-                                            showAdminReviewInbox = true
-                                        } else {
-                                            showGroupChat = true
-                                        }
+                                        showGroupChat = false
+                                        showAdminReviewInbox = true
                                     }
                                     "updates" -> { showAppUpdates = true; showGroupChat = false; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
                                     "profile" -> { selectedBottomTab = 4; showGroupChat = false }
@@ -5575,11 +5620,7 @@ fun TexnoTelekomApp(
                                     .border(1.dp, Color(0xFF7437B8), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (item.third == "messages" && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
-                                    AdminReviewInboxTopBadge()
-                                } else {
-                                    Text(item.first, color = Color(0xFFC78BFF), fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                                }
+                                Text(item.first, color = Color(0xFFC78BFF), fontSize = 23.sp, fontWeight = FontWeight.Bold)
                             }
                             Text(
                                 item.second,
