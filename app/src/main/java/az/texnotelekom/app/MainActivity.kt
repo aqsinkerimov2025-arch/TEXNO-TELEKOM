@@ -5475,6 +5475,83 @@ fun TexnoTelekomApp(
                 }
             } else {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 12.dp).padding(bottom = 28.dp)) {
+                // TEXNO-TELEKOM yeni neon ana səhifə başlığı
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TexnoTelekomLogo(size = 54.dp)
+                    Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                        Text("TEXNO-TELEKOM", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                        Text("Texnologiya dünyası bir yerdə", color = Color(0xFF9DBCEB), fontSize = 11.sp)
+                    }
+                    Box(
+                        Modifier.clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF102B57))
+                            .border(1.dp, Color(0xFF168BFF), RoundedCornerShape(14.dp))
+                            .clickable { showAppUpdates = true; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Text("🔔", fontSize = 20.sp)
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        Triple("⌂", "Dəhliz", "home"),
+                        Triple("✉", "Mesajlar", "messages"),
+                        Triple("♢", "Bildirişlər", "updates"),
+                        Triple("♙", "Kabinet", "profile"),
+                        Triple("⚙", "Parametrlər", "settings")
+                    ).forEach { item ->
+                        Card(
+                            Modifier.width(92.dp).height(72.dp).clickable {
+                                when (item.third) {
+                                    "home" -> { selectedBottomTab = 0; showGroupChat = false; showSettings = false }
+                                    "messages" -> { showGroupChat = true; showAppUpdates = false }
+                                    "updates" -> { showAppUpdates = true; showGroupChat = false; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
+                                    "profile" -> { selectedBottomTab = 4; showGroupChat = false }
+                                    "settings" -> { showSettings = true; settingsSelected = null; showGroupChat = false }
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B39))
+                        ) {
+                            Column(
+                                Modifier.fillMaxSize().padding(7.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(item.first, color = Color(0xFF43B8FF), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                Text(item.second, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                Card(
+                    Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF061B46))
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .background(Brush.linearGradient(listOf(Color(0xFF061333), Color(0xFF0757B9), Color(0xFF061333))))
+                            .padding(18.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("TEXNO-TELEKOM", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                                Text("HƏR ZAMAN SİZİNLƏ!", color = Color(0xFF20B8FF), fontSize = 21.sp, fontWeight = FontWeight.Black)
+                                Text("Texnologiya, proqramlar, oyunlar və ən son yeniliklər burada!", color = Color(0xFFE0ECFF), fontSize = 12.sp, lineHeight = 17.sp)
+                                Text("Daha ətraflı  →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF087DEB)).clickable { selectedBottomTab = 1 }.padding(horizontal = 13.dp, vertical = 8.dp))
+                            }
+                            Text("📱\n🤖", fontSize = 48.sp, lineHeight = 55.sp)
+                        }
+                    }
+                }
                 if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                     AdminReviewInboxHomeCard(onClick = { showAdminReviewInbox = true })
                 }
