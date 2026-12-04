@@ -5634,57 +5634,87 @@ fun TexnoTelekomApp(
                         Text("🔔", fontSize = 20.sp)
                     }
                 }
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 2.dp).padding(bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    Modifier.fillMaxWidth().padding(bottom = 16.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color(0xFF050D22))
+                        .border(
+                            2.dp,
+                            Brush.linearGradient(
+                                listOf(Color(0xFF00CFFF), Color(0xFF176BFF), Color(0xFF8B35FF), Color(0xFF00CFFF))
+                            ),
+                            RoundedCornerShape(28.dp)
+                        )
+                        .padding(horizontal = 8.dp, vertical = 12.dp)
                 ) {
-                    (if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) listOf(
-                        Triple("♢", "Bildirişlər", "updates"),
-                        Triple("✉", "Mesajlar", "messages"),
-                        Triple("♙", "Kabinet", "profile"),
-                        Triple("⚙", "Parametrlər", "settings")
-                    ) else listOf(
-                        Triple("♢", "Bildirişlər", "updates"),
-                        Triple("♙", "Kabinet", "profile"),
-                        Triple("⚙", "Parametrlər", "settings")
-                    )).forEach { item ->
-                        Column(
-                            modifier = Modifier.weight(1f).clickable {
-                                when (item.third) {
-                                    "home" -> { selectedBottomTab = 0; showGroupChat = false; showSettings = false }
-                                    "messages" -> {
-                                        showAppUpdates = false
-                                        showGroupChat = false
-                                        showAdminMessagesHub = true
-                                    }
-                                    "updates" -> { showAppUpdates = true; showGroupChat = false; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
-                                    "profile" -> { selectedBottomTab = 4; showGroupChat = false }
-                                    "settings" -> { showSettings = true; settingsSelected = null; showGroupChat = false }
-                                }
-                            },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Box(
-                                Modifier.size(48.dp)
-                                    .background(Color(0xFF10101B), CircleShape)
-                                    .border(1.dp, Color(0xFF7437B8), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (item.third == "messages") AdminMessagesTopBadge()
-                                else Text(item.first, color = Color(0xFFC78BFF), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        (if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) listOf(
+                            Triple("🔔", "Bildirişlər", "updates"),
+                            Triple("✉", "Mesajlar", "messages"),
+                            Triple("👤", "Kabinet", "profile"),
+                            Triple("⚙", "Parametrlər", "settings")
+                        ) else listOf(
+                            Triple("🔔", "Bildirişlər", "updates"),
+                            Triple("👤", "Kabinet", "profile"),
+                            Triple("⚙", "Parametrlər", "settings")
+                        )).forEachIndexed { index, item ->
+                            if (index > 0) {
+                                Box(
+                                    Modifier.width(1.dp).height(58.dp)
+                                        .background(Color(0xFF174A91))
+                                )
                             }
-                            Text(
-                                item.second,
-                                color = Color.White,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
-                                textAlign = TextAlign.Center
-                            )
+                            Column(
+                                modifier = Modifier.weight(1f).clickable {
+                                    when (item.third) {
+                                        "home" -> { selectedBottomTab = 0; showGroupChat = false; showSettings = false }
+                                        "messages" -> {
+                                            showAppUpdates = false
+                                            showGroupChat = false
+                                            showAdminMessagesHub = true
+                                        }
+                                        "updates" -> { showAppUpdates = true; showGroupChat = false; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
+                                        "profile" -> { selectedBottomTab = 4; showGroupChat = false }
+                                        "settings" -> { showSettings = true; settingsSelected = null; showGroupChat = false }
+                                    }
+                                }.padding(horizontal = 3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    Modifier.size(52.dp)
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color(0xFF102D63), Color(0xFF11102E))
+                                            ),
+                                            CircleShape
+                                        )
+                                        .border(
+                                            1.dp,
+                                            Brush.linearGradient(
+                                                listOf(Color(0xFF00CFFF), Color(0xFF8246FF))
+                                            ),
+                                            CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (item.third == "messages") AdminMessagesTopBadge()
+                                    else Text(item.first, fontSize = 24.sp)
+                                }
+                                Text(
+                                    item.second,
+                                    color = Color(0xFFF3F7FF),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    textAlign = TextAlign.Center,
+                                    lineHeight = 12.sp
+                                )
+                            }
                         }
                     }
                 }
