@@ -5625,6 +5625,23 @@ fun TexnoTelekomApp(
                         Text("Texnologiya dünyası bir yerdə", color = Color(0xFF9DBCEB), fontSize = 11.sp)
                     }
                 }
+                val notificationBellTransition = rememberInfiniteTransition()
+                val notificationBellRotation by notificationBellTransition.animateFloat(
+                    initialValue = -12f,
+                    targetValue = 12f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    )
+                )
+                val notificationBellScale by notificationBellTransition.animateFloat(
+                    initialValue = 1f,
+                    targetValue = 1.12f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    )
+                )
                 Box(
                     Modifier.fillMaxWidth().padding(bottom = 16.dp)
                         .clip(RoundedCornerShape(28.dp))
@@ -5701,7 +5718,17 @@ fun TexnoTelekomApp(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (item.third == "messages") AdminMessagesTopBadge()
-                                    else Text(item.first, fontSize = 24.sp)
+                                    else if (item.third == "updates") {
+                                        Text(
+                                            item.first,
+                                            fontSize = 24.sp,
+                                            modifier = Modifier.graphicsLayer {
+                                                rotationZ = notificationBellRotation
+                                                scaleX = notificationBellScale
+                                                scaleY = notificationBellScale
+                                            }
+                                        )
+                                    } else Text(item.first, fontSize = 24.sp)
                                 }
                                 Text(
                                     item.second,
