@@ -5640,13 +5640,11 @@ fun TexnoTelekomApp(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     (if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) listOf(
-                        Triple("⌂", "Dəhliz", "home"),
-                        Triple("✉", "Mesajlar", "messages"),
                         Triple("♢", "Bildirişlər", "updates"),
+                        Triple("✉", "Mesajlar", "messages"),
                         Triple("♙", "Kabinet", "profile"),
                         Triple("⚙", "Parametrlər", "settings")
                     ) else listOf(
-                        Triple("⌂", "Dəhliz", "home"),
                         Triple("♢", "Bildirişlər", "updates"),
                         Triple("♙", "Kabinet", "profile"),
                         Triple("⚙", "Parametrlər", "settings")
