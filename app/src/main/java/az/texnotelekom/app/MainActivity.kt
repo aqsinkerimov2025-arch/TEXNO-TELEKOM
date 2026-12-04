@@ -1095,6 +1095,42 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
 
 
 @Composable
+private fun AdminReviewInboxTopBadge() {
+    val db = remember { FirebaseFirestore.getInstance() }
+    var unreadCount by remember { mutableIntStateOf(0) }
+    DisposableEffect(Unit) {
+        var programCount = 0
+        var infoCount = 0
+        fun updateCount() { unreadCount = programCount + infoCount }
+        val programListener = db.collection("program_reviews").addSnapshotListener { snap, _ ->
+            programCount = snap?.documents.orEmpty().count { it.getBoolean("admin_read") == false }
+            updateCount()
+        }
+        val infoListener = db.collection("phone_info_reviews").addSnapshotListener { snap, _ ->
+            infoCount = snap?.documents.orEmpty().count { it.getBoolean("admin_read") != true }
+            updateCount()
+        }
+        onDispose { programListener.remove(); infoListener.remove() }
+    }
+    Box(contentAlignment = Alignment.TopEnd) {
+        Text("✉", color = Color(0xFFC78BFF), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        if (unreadCount > 0) {
+            Box(
+                Modifier.offset(x = 11.dp, y = (-8).dp)
+                    .sizeIn(minWidth = 18.dp, minHeight = 18.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFF3B5C))
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (unreadCount > 99) "99+" else unreadCount.toString(),
+                    color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+}
+
+@Composable
 private fun AdminReviewInboxHomeCard(onClick: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     var unreadCount by remember { mutableIntStateOf(0) }
@@ -5516,7 +5552,15 @@ fun TexnoTelekomApp(
                             modifier = Modifier.weight(1f).clickable {
                                 when (item.third) {
                                     "home" -> { selectedBottomTab = 0; showGroupChat = false; showSettings = false }
-                                    "messages" -> { showGroupChat = true; showAppUpdates = false }
+                                    "messages" -> {
+                                        showAppUpdates = false
+                                        if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                                            showGroupChat = false
+                                            showAdminReviewInbox = true
+                                        } else {
+                                            showGroupChat = true
+                                        }
+                                    }
                                     "updates" -> { showAppUpdates = true; showGroupChat = false; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
                                     "profile" -> { selectedBottomTab = 4; showGroupChat = false }
                                     "settings" -> { showSettings = true; settingsSelected = null; showGroupChat = false }
@@ -5531,7 +5575,11 @@ fun TexnoTelekomApp(
                                     .border(1.dp, Color(0xFF7437B8), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(item.first, color = Color(0xFFC78BFF), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                                if (item.third == "messages" && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+                                    AdminReviewInboxTopBadge()
+                                } else {
+                                    Text(item.first, color = Color(0xFFC78BFF), fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                             Text(
                                 item.second,
@@ -5567,9 +5615,6 @@ fun TexnoTelekomApp(
                             Text("📱\n🤖", fontSize = 48.sp, lineHeight = 55.sp)
                         }
                     }
-                }
-                if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
-                    AdminReviewInboxHomeCard(onClick = { showAdminReviewInbox = true })
                 }
                 if (availableUpdate != null) {
                     Card(
