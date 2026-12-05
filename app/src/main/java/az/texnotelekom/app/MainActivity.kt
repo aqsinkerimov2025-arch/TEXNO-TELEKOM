@@ -5614,17 +5614,6 @@ fun TexnoTelekomApp(
                 }
             } else {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 12.dp).padding(bottom = 28.dp)) {
-                // TEXNO-TELEKOM yeni neon ana səhifə başlığı
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TexnoTelekomLogo(size = 54.dp)
-                    Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                        Text("TEXNO-TELEKOM", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
-                        Text("Texnologiya dünyası bir yerdə", color = Color(0xFF9DBCEB), fontSize = 11.sp)
-                    }
-                }
                 val notificationBellTransition = rememberInfiniteTransition()
                 val notificationBellRotation by notificationBellTransition.animateFloat(
                     initialValue = -12f,
