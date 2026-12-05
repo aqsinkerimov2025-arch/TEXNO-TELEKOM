@@ -5663,11 +5663,11 @@ fun TexnoTelekomApp(
                         (if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) listOf(
                             Triple("🔔", "Bildirişlər", "updates"),
                             Triple("✉", "Mesajlar", "messages"),
-                            Triple("👤", "Kabinet", "profile"),
+                            Triple("💬", "Texno Dəstək Qrupu", "group"),
                             Triple("⚙", "Parametrlər", "settings")
                         ) else listOf(
                             Triple("🔔", "Bildirişlər", "updates"),
-                            Triple("👤", "Kabinet", "profile"),
+                            Triple("💬", "Texno Dəstək Qrupu", "group"),
                             Triple("⚙", "Parametrlər", "settings")
                         )).forEachIndexed { index, item ->
                             if (index > 0) {
@@ -5686,7 +5686,7 @@ fun TexnoTelekomApp(
                                             showAdminMessagesHub = true
                                         }
                                         "updates" -> { showAppUpdates = true; showGroupChat = false; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
-                                        "profile" -> { selectedBottomTab = 4; showGroupChat = false }
+                                        "group" -> { showGroupChat = true; showAppUpdates = false; showSettings = false }
                                         "settings" -> { showSettings = true; settingsSelected = null; showGroupChat = false }
                                     }
                                 }.padding(horizontal = 3.dp),
