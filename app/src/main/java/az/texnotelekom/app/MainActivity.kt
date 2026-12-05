@@ -5729,7 +5729,7 @@ fun TexnoTelekomApp(
                                             }
                                         )
                                     } else if (item.third == "group") {
-                                        SupportBadgeLogo(size = 36.dp)
+                                        SupportBadgeLogo(size = 48.dp)
                                     } else Text(item.first, fontSize = 24.sp)
                                 }
                                 Text(
