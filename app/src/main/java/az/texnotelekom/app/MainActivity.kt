@@ -5750,28 +5750,6 @@ fun TexnoTelekomApp(
                         }
                     }
                 }
-                Card(
-                    Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF061B46))
-                ) {
-                    Box(
-                        Modifier.fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(Color(0xFF061333), Color(0xFF0757B9), Color(0xFF061333))))
-                            .padding(18.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("TEXNO-TELEKOM", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
-                                Text("HƏR ZAMAN SİZİNLƏ!", color = Color(0xFF20B8FF), fontSize = 21.sp, fontWeight = FontWeight.Black)
-                                Text("Texnologiya, proqramlar, oyunlar və ən son yeniliklər burada!", color = Color(0xFFE0ECFF), fontSize = 12.sp, lineHeight = 17.sp)
-                                Text("Daha ətraflı  →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF087DEB)).clickable { selectedBottomTab = 1 }.padding(horizontal = 13.dp, vertical = 8.dp))
-                            }
-                            Text("📱\n🤖", fontSize = 48.sp, lineHeight = 55.sp)
-                        }
-                    }
-                }
                 if (availableUpdate != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
