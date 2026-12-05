@@ -5664,10 +5664,12 @@ fun TexnoTelekomApp(
                             Triple("🔔", "Bildirişlər", "updates"),
                             Triple("✉", "Mesajlar", "messages"),
                             Triple("💬", "Texno Dəstək Qrupu", "group"),
+                            Triple("⌕", "Axtarış", "search"),
                             Triple("⚙", "Parametrlər", "settings")
                         ) else listOf(
                             Triple("🔔", "Bildirişlər", "updates"),
                             Triple("💬", "Texno Dəstək Qrupu", "group"),
+                            Triple("⌕", "Axtarış", "search"),
                             Triple("⚙", "Parametrlər", "settings")
                         )).forEachIndexed { index, item ->
                             if (index > 0) {
@@ -5687,6 +5689,7 @@ fun TexnoTelekomApp(
                                         }
                                         "updates" -> { showAppUpdates = true; showGroupChat = false; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
                                         "group" -> { showGroupChat = true; showAppUpdates = false; showSettings = false }
+                                        "search" -> { searchOpen = true; showSettings = false; showGroupChat = false }
                                         "settings" -> { showSettings = true; settingsSelected = null; showGroupChat = false }
                                     }
                                 }.padding(horizontal = 3.dp),
@@ -5730,6 +5733,8 @@ fun TexnoTelekomApp(
                                         )
                                     } else if (item.third == "group") {
                                         SupportBadgeLogo(size = 48.dp)
+                                    } else if (item.third == "search") {
+                                        Icon(Icons.Default.Search, contentDescription = "Axtarış", tint = Color.White, modifier = Modifier.size(28.dp))
                                     } else Text(item.first, fontSize = 24.sp)
                                 }
                                 Text(
@@ -5787,48 +5792,6 @@ fun TexnoTelekomApp(
                                 ) { Text("İNDİ YENİLƏ") }
                                 TextButton(onClick = { availableUpdate = null }) { Text("SONRA", color = Color.White) }
                             }
-                        }
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(52.dp)) {
-                    val bellTransition = rememberInfiniteTransition(label = "home_notification_bell")
-                    val bellRotation by bellTransition.animateFloat(
-                        initialValue = -12f,
-                        targetValue = 12f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse
-                        ),
-                        label = "bell_rotation"
-                    )
-                    IconButton(
-                        onClick = {
-                            showAppUpdates = true
-                            showPhoneInfo = false
-                            showPhoneInfoFeed = false
-                            showPhoneInfoFeed = false
-                            showPrograms = false
-                            showGames = false
-                            showFeedback = false
-                        },
-                        modifier = Modifier.align(Alignment.TopStart)
-                    ) {
-                        Text(
-                            "🔔",
-                            fontSize = 25.sp,
-                            modifier = Modifier.graphicsLayer { rotationZ = bellRotation }
-                        )
-                    }
-                    Row(
-                        Modifier.align(Alignment.TopEnd),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SupportBadgeLogo(
-                            size = 45.dp,
-                            modifier = Modifier.clickable { showGroupChat = true }
-                        )
-                        IconButton(onClick = { searchOpen = !searchOpen }) {
-                            Icon(Icons.Default.Search, contentDescription = "Axtarış", tint = Color.White)
                         }
                     }
                 }
