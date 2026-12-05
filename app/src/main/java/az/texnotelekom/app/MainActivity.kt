@@ -4321,6 +4321,7 @@ fun TexnoTelekomApp(
     ) {
         if (showSettings) {
             val settingItems = listOf(
+                Triple("🔍", "Axtarış", "Proqramları, oyunları və məlumatları axtarın."),
                 Triple("👤", "Hesab məlumatları", "Hesab adını, e-poçt ünvanını və giriş məlumatlarını göstərir."),
                 Triple("🔔", "Bildirişlər", "Tətbiq yenilikləri və vacib elanlar barədə bildirişlərin idarəsini izah edir."),
                 Triple("📱", "Cihaz məlumatları", "Telefon modeli, Android versiyası və tətbiq versiyasını göstərir."),
@@ -4344,7 +4345,11 @@ fun TexnoTelekomApp(
                     settingItems.forEach { item ->
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable {
-                                settingsSelected = item.second
+                                if (item.second == "Axtarış") {
+                                    showSettings = false
+                                    settingsSelected = null
+                                    searchOpen = true
+                                } else settingsSelected = item.second
                             },
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(containerColor = livePanel)
@@ -5586,6 +5591,7 @@ fun TexnoTelekomApp(
                             Text("›", color = Color(0xFFDCE7FF), fontSize = 34.sp)
                         }
                     }
+                    ProfileItem("👥", "Texno Dəstək Qrupu", Color(0xFF20B8FF)) { showGroupChat = true }
                     ProfileItem("⚡", "Yeniliklər", Color(0xFFFFD21C)) { showPhoneInfo = true }
                     ProfileItem("🛡️", "Təhlükəsizlik Məlumatı", Color(0xFF168BFF)) { showSecurity = true }
                     ProfileItem("💬", "Təklif Qutusu", Color(0xFF00D5C5)) { showFeedback = true }
@@ -5614,17 +5620,6 @@ fun TexnoTelekomApp(
                 }
             } else {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 12.dp).padding(bottom = 28.dp)) {
-                // TEXNO-TELEKOM yeni neon ana səhifə başlığı
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TexnoTelekomLogo(size = 54.dp)
-                    Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                        Text("TEXNO-TELEKOM", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
-                        Text("Texnologiya dünyası bir yerdə", color = Color(0xFF9DBCEB), fontSize = 11.sp)
-                    }
-                }
                 val notificationBellTransition = rememberInfiniteTransition()
                 val notificationBellRotation by notificationBellTransition.animateFloat(
                     initialValue = -12f,
@@ -5743,28 +5738,6 @@ fun TexnoTelekomApp(
                         }
                     }
                 }
-                Card(
-                    Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF061B46))
-                ) {
-                    Box(
-                        Modifier.fillMaxWidth()
-                            .background(Brush.linearGradient(listOf(Color(0xFF061333), Color(0xFF0757B9), Color(0xFF061333))))
-                            .padding(18.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text("TEXNO-TELEKOM", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
-                                Text("HƏR ZAMAN SİZİNLƏ!", color = Color(0xFF20B8FF), fontSize = 21.sp, fontWeight = FontWeight.Black)
-                                Text("Texnologiya, proqramlar, oyunlar və ən son yeniliklər burada!", color = Color(0xFFE0ECFF), fontSize = 12.sp, lineHeight = 17.sp)
-                                Text("Daha ətraflı  →", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF087DEB)).clickable { selectedBottomTab = 1 }.padding(horizontal = 13.dp, vertical = 8.dp))
-                            }
-                            Text("📱\n🤖", fontSize = 48.sp, lineHeight = 55.sp)
-                        }
-                    }
-                }
                 if (availableUpdate != null) {
                     Card(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -5785,48 +5758,6 @@ fun TexnoTelekomApp(
                                 ) { Text("İNDİ YENİLƏ") }
                                 TextButton(onClick = { availableUpdate = null }) { Text("SONRA", color = Color.White) }
                             }
-                        }
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(52.dp)) {
-                    val bellTransition = rememberInfiniteTransition(label = "home_notification_bell")
-                    val bellRotation by bellTransition.animateFloat(
-                        initialValue = -12f,
-                        targetValue = 12f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-                            repeatMode = RepeatMode.Reverse
-                        ),
-                        label = "bell_rotation"
-                    )
-                    IconButton(
-                        onClick = {
-                            showAppUpdates = true
-                            showPhoneInfo = false
-                            showPhoneInfoFeed = false
-                            showPhoneInfoFeed = false
-                            showPrograms = false
-                            showGames = false
-                            showFeedback = false
-                        },
-                        modifier = Modifier.align(Alignment.TopStart)
-                    ) {
-                        Text(
-                            "🔔",
-                            fontSize = 25.sp,
-                            modifier = Modifier.graphicsLayer { rotationZ = bellRotation }
-                        )
-                    }
-                    Row(
-                        Modifier.align(Alignment.TopEnd),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        SupportBadgeLogo(
-                            size = 45.dp,
-                            modifier = Modifier.clickable { showGroupChat = true }
-                        )
-                        IconButton(onClick = { searchOpen = !searchOpen }) {
-                            Icon(Icons.Default.Search, contentDescription = "Axtarış", tint = Color.White)
                         }
                     }
                 }
