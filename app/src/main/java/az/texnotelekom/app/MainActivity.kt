@@ -5728,6 +5728,8 @@ fun TexnoTelekomApp(
                                                 scaleY = notificationBellScale
                                             }
                                         )
+                                    } else if (item.third == "group") {
+                                        SupportBadgeLogo(size = 36.dp)
                                     } else Text(item.first, fontSize = 24.sp)
                                 }
                                 Text(
