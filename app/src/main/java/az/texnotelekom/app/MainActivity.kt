@@ -3435,6 +3435,7 @@ fun TexnoTelekomApp(
     var showPhoneInfoFeed by remember { mutableStateOf(false) }
     var showAdminReviewInbox by remember { mutableStateOf(false) }
     var showAdminMessagesHub by remember { mutableStateOf(false) }
+    var showPhoneSales by remember { mutableStateOf(false) }
     var selectedPhoneInfoId by remember { mutableStateOf<String?>(null) }
     val texnoInfoLogo = remember {
         BitmapFactory.decodeResource(context.resources, R.drawable.texno_telekom_program_logo).asImageBitmap()
@@ -3451,9 +3452,12 @@ fun TexnoTelekomApp(
 
     var notificationProgramId by remember { mutableStateOf<String?>(null) }
     val notificationItemBringIntoView = remember { BringIntoViewRequester() }
-    BackHandler(enabled = showAdminMessagesHub || showAdminReviewInbox || showPhoneInfoFeed || showAppUpdates || showPrograms || showProgramArchive || showGames || showFeedback || showAbout || showSecurity || showSettings) {
+    BackHandler(enabled = showPhoneSales || showAdminMessagesHub || showAdminReviewInbox || showPhoneInfoFeed || showAppUpdates || showPrograms || showProgramArchive || showGames || showFeedback || showAbout || showSecurity || showSettings) {
         // Mesajlar ekranından telefonun sistem geri düyməsi ilə birbaşa Əsas səhifəyə qayıt.
-        if (showAdminMessagesHub) {
+        if (showPhoneSales) {
+            showPhoneSales = false
+            selectedBottomTab = 0
+        } else if (showAdminMessagesHub) {
             showAdminMessagesHub = false
             selectedBottomTab = 0
         } else if (showAdminReviewInbox) {
@@ -3496,7 +3500,7 @@ fun TexnoTelekomApp(
     BackHandler(enabled = adminOpen && !showGroupManagementAdmin) { adminOpen = false }
     BackHandler(enabled = showGroupManagementAdmin) { showGroupManagementAdmin = false }
     BackHandler(
-        enabled = !showGroupChat && !showAdminMessagesHub && !showAdminReviewInbox && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
+        enabled = !showGroupChat && !showPhoneSales && !showAdminMessagesHub && !showAdminReviewInbox && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
             !showFeedback && !showAbout && !showSecurity && !showSettings && !adminOpen && !showGroupManagementAdmin
     ) {
         when {
@@ -4925,7 +4929,15 @@ fun TexnoTelekomApp(
             }
         }
         Column(Modifier.fillMaxSize()) {
-            if (showAdminMessagesHub && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
+            if (showPhoneSales) {
+                PhoneSalesScreen(
+                    db = db,
+                    uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty(),
+                    sellerName = profileNickname.ifBlank { "İstifadəçi" },
+                    isAdmin = FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID,
+                    onBack = { showPhoneSales = false }
+                )
+            } else if (showAdminMessagesHub && FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 16.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showAdminMessagesHub = false }.padding(end = 14.dp))
@@ -5884,6 +5896,9 @@ fun TexnoTelekomApp(
                     HomeDesignCard("🎮", "OYUNLAR", Modifier.weight(1f)) { selectedBottomTab = 2; showGames = true; showPrograms = false; showPhoneInfo = false; showPhoneInfoFeed = false; showFeedback = false }
                     HomeDesignCard("💬", "ADMİNLƏ-ƏLAQƏ", Modifier.weight(1f)) { selectedBottomTab = 3; showPrograms = false; showGames = false; showPhoneInfo = false; showPhoneInfoFeed = false; adminEntry = null; showFeedback = true }
                 }
+                Spacer(Modifier.height(14.dp))
+                HomeDesignCard("📱", "TELEFON SATIŞI", Modifier.fillMaxWidth()) { showPhoneSales = true }
+
                 // Ana səhifədə son paylaşımları göstərən Yeniliklər bölməsi.
                 run {
                     val homeUpdateTypes = setOf("program", "game", "phone_info", "program_added", "program_updated", "game_added", "game_updated", "phone_info_added", "phone_info_updated")
@@ -6783,5 +6798,357 @@ private fun ModerationAdminPanel() {
         if (loading) CircularProgressIndicator(color = Color(0xFFFFD36A))
         OutlinedButton(onClick = { refresh() }, modifier = Modifier.fillMaxWidth()) { Text("SİYAHILARI YENİLƏ") }
         if (status.isNotBlank()) Text(status, color = Color(0xFFFFD36A), fontSize = 12.sp)
+    }
+}
+
+private data class PhoneSaleListing(
+    val id: String,
+    val sellerUid: String,
+    val sellerName: String,
+    val brand: String,
+    val model: String,
+    val price: Double,
+    val condition: String,
+    val storage: String,
+    val ram: String,
+    val color: String,
+    val description: String,
+    val contactPhone: String,
+    val imageUrls: List<String>,
+    val status: String,
+    val createdAt: Long
+)
+
+@Composable
+private fun PhoneSalesScreen(
+    db: FirebaseFirestore,
+    uid: String,
+    sellerName: String,
+    isAdmin: Boolean,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val collection = remember(db) { db.collection("phone_sales") }
+    var listings by remember { mutableStateOf<List<PhoneSaleListing>>(emptyList()) }
+    var search by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("Hamısı") }
+    var showForm by remember { mutableStateOf(false) }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var editingStatus by remember { mutableStateOf("pending") }
+    var brand by remember { mutableStateOf("") }
+    var model by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var condition by remember { mutableStateOf("İşlənmiş") }
+    var storage by remember { mutableStateOf("") }
+    var ram by remember { mutableStateOf("") }
+    var color by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var contactPhone by remember { mutableStateOf("") }
+    var imageUrls by remember { mutableStateOf<List<String>>(emptyList()) }
+    var selectedImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var uploading by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf("") }
+    var deleteTarget by remember { mutableStateOf<PhoneSaleListing?>(null) }
+
+    DisposableEffect(collection, uid, isAdmin) {
+        val registrations = mutableListOf<com.google.firebase.firestore.ListenerRegistration>()
+        fun convert(snapshot: com.google.firebase.firestore.QuerySnapshot): List<PhoneSaleListing> =
+            snapshot.documents.map { doc ->
+                PhoneSaleListing(
+                    id = doc.id,
+                    sellerUid = doc.getString("seller_uid").orEmpty(),
+                    sellerName = doc.getString("seller_name") ?: "İstifadəçi",
+                    brand = doc.getString("brand").orEmpty(),
+                    model = doc.getString("model").orEmpty(),
+                    price = doc.getDouble("price") ?: 0.0,
+                    condition = doc.getString("condition") ?: "İşlənmiş",
+                    storage = doc.getString("storage").orEmpty(),
+                    ram = doc.getString("ram").orEmpty(),
+                    color = doc.getString("color").orEmpty(),
+                    description = doc.getString("description").orEmpty(),
+                    contactPhone = doc.getString("contact_phone").orEmpty(),
+                    imageUrls = (doc.get("image_urls") as? List<*>)?.filterIsInstance<String>() ?: emptyList(),
+                    status = doc.getString("status") ?: "pending",
+                    createdAt = doc.getTimestamp("created_at")?.toDate()?.time ?: 0L
+                )
+            }
+        if (isAdmin) {
+            registrations += collection.addSnapshotListener { snap, error ->
+                if (error != null) statusMessage = "Elanlar yüklənmədi: " + error.localizedMessage
+                else if (snap != null) listings = convert(snap).sortedByDescending { it.createdAt }
+            }
+        } else if (uid.isNotBlank()) {
+            var activeItems = emptyList<PhoneSaleListing>()
+            var ownItems = emptyList<PhoneSaleListing>()
+            fun publish() {
+                listings = (activeItems + ownItems).distinctBy { it.id }.sortedByDescending { it.createdAt }
+            }
+            registrations += collection.whereEqualTo("status", "active").addSnapshotListener { snap, error ->
+                if (error == null && snap != null) { activeItems = convert(snap); publish() }
+                else if (error != null) statusMessage = "Elanlar yüklənmədi: " + error.localizedMessage
+            }
+            registrations += collection.whereEqualTo("seller_uid", uid).addSnapshotListener { snap, error ->
+                if (error == null && snap != null) { ownItems = convert(snap); publish() }
+                else if (error != null) statusMessage = "Öz elanlarınız yüklənmədi: " + error.localizedMessage
+            }
+        }
+        onDispose { registrations.forEach { it.remove() } }
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) {
+            selectedImages = uris.take(5)
+            statusMessage = if (uris.size > 5) "Maksimum 5 şəkil seçilə bilər." else ""
+        }
+    }
+
+    fun clearForm() {
+        editingId = null
+        editingStatus = "pending"
+        brand = ""; model = ""; price = ""; condition = "İşlənmiş"
+        storage = ""; ram = ""; color = ""; description = ""; contactPhone = ""
+        imageUrls = emptyList(); selectedImages = emptyList()
+        statusMessage = ""
+    }
+
+    fun saveListing() {
+        if (uid.isBlank()) { statusMessage = "Elan yerləşdirmək üçün hesaba daxil olun."; return }
+        if (brand.isBlank() || model.isBlank() || price.toDoubleOrNull() == null || price.toDoubleOrNull()!! <= 0.0 || contactPhone.isBlank()) {
+            statusMessage = "Marka, model, düzgün qiymət və əlaqə nömrəsi mütləqdir."
+            return
+        }
+        if (saving || uploading) return
+        saving = true
+        fun writeListing(urls: List<String>) {
+            val ref = if (editingId == null) collection.document() else collection.document(editingId!!)
+            val values = hashMapOf<String, Any>(
+                "seller_uid" to uid,
+                "seller_name" to sellerName.take(50),
+                "brand" to brand.trim().take(40),
+                "model" to model.trim().take(60),
+                "price" to (price.toDoubleOrNull() ?: 0.0),
+                "condition" to condition,
+                "storage" to storage.trim().take(30),
+                "ram" to ram.trim().take(20),
+                "color" to color.trim().take(30),
+                "description" to description.trim().take(1200),
+                "contact_phone" to contactPhone.trim().take(30),
+                "image_urls" to urls.take(5),
+                "status" to if (isAdmin) (if (editingId == null) "active" else editingStatus) else "pending",
+                "updated_at" to FieldValue.serverTimestamp()
+            )
+            if (editingId == null) values["created_at"] = FieldValue.serverTimestamp()
+            ref.set(values, SetOptions.merge())
+                .addOnSuccessListener {
+                    saving = false
+                    showForm = false
+                    statusMessage = if (isAdmin) "Telefon elanı yayımlandı." else "Elanınız admin təsdiqinə göndərildi."
+                    clearForm()
+                }
+                .addOnFailureListener {
+                    saving = false
+                    statusMessage = "Elan yadda saxlanmadı: " + it.localizedMessage
+                }
+        }
+        if (selectedImages.isEmpty()) {
+            writeListing(imageUrls)
+        } else {
+            uploading = true
+            val uploaded = mutableListOf<String>()
+            fun uploadNext(index: Int) {
+                if (index >= selectedImages.size) {
+                    uploading = false
+                    imageUrls = uploaded.toList()
+                    writeListing(uploaded)
+                    return
+                }
+                uploadPhoneImage(context, selectedImages[index]) { result ->
+                    result.onSuccess { url ->
+                        uploaded.add(url)
+                        uploadNext(index + 1)
+                    }.onFailure {
+                        uploading = false
+                        saving = false
+                        statusMessage = "Şəkil yüklənmədi: " + it.localizedMessage
+                    }
+                }
+            }
+            uploadNext(0)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable(onClick = onBack).padding(end = 12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("TELEFON SATIŞI", color = Color(0xFFFFD36A), fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Text("Telefon al və sat", color = Color(0xFFCBD6EB), fontSize = 12.sp)
+            }
+            Text("📱", fontSize = 28.sp)
+        }
+        Button(onClick = { clearForm(); showForm = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("＋ TELEFON ELANI YERLƏŞDİR")
+        }
+        OutlinedTextField(
+            value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Marka və ya model axtar") }, singleLine = true
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf("Hamısı", "Yeni", "İşlənmiş", "Mənim elanlarım").forEach { item ->
+                FilterChip(selected = filter == item, onClick = { filter = item }, label = { Text(item, fontSize = 11.sp) })
+            }
+        }
+        if (isAdmin) {
+            val pendingCount = listings.count { it.status == "pending" }
+            Text("Gözləyən təsdiqlər: " + pendingCount, color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
+        }
+        val visible = listings.filter { item ->
+            val own = item.sellerUid == uid
+            val searchMatch = search.isBlank() || (item.brand + " " + item.model).contains(search.trim(), ignoreCase = true)
+            val filterMatch = when (filter) {
+                "Yeni" -> item.condition == "Yeni"
+                "İşlənmiş" -> item.condition == "İşlənmiş"
+                "Mənim elanlarım" -> own
+                else -> item.status == "active" || own || isAdmin
+            }
+            searchMatch && filterMatch && (isAdmin || item.status == "active" || own)
+        }
+        if (visible.isEmpty()) {
+            Text("Bu axtarışda telefon elanı tapılmadı.", color = Color(0xFFCBD6EB), modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), textAlign = TextAlign.Center)
+        }
+        visible.forEach { item ->
+            val own = item.sellerUid == uid
+            val canManage = isAdmin || own
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
+                Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(item.brand + " " + item.model, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(if (item.condition == "Yeni") "Yeni telefon" else "İşlənmiş telefon", color = Color(0xFFCBD6EB), fontSize = 12.sp)
+                        }
+                        Text(String.format(java.util.Locale.US, "%.0f ₼", item.price), color = Color(0xFFFFD36A), fontSize = 19.sp, fontWeight = FontWeight.Black)
+                    }
+                    if (item.imageUrls.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item.imageUrls.forEach { url ->
+                                AsyncImage(model = url, contentDescription = item.brand + " " + item.model, modifier = Modifier.size(150.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+                            }
+                        }
+                    }
+                    val specs = listOf(
+                        if (item.storage.isNotBlank()) "Yaddaş: " + item.storage else "",
+                        if (item.ram.isNotBlank()) "RAM: " + item.ram else "",
+                        if (item.color.isNotBlank()) "Rəng: " + item.color else ""
+                    ).filter { it.isNotBlank() }.joinToString("  •  ")
+                    if (specs.isNotBlank()) Text(specs, color = Color(0xFFCBD6EB), fontSize = 12.sp)
+                    if (item.description.isNotBlank()) Text(item.description, color = Color.White, fontSize = 14.sp)
+                    Text("Satıcı: " + item.sellerName, color = Color(0xFF9FB0CC), fontSize = 12.sp)
+                    if (item.status == "pending") Text("Admin təsdiqini gözləyir", color = Color(0xFFFFD36A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    if (item.status == "sold") Text("SATILIB", color = Color(0xFF72D69A), fontWeight = FontWeight.Bold)
+                    if (item.status == "active") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    val phone = item.contactPhone.filter { it.isDigit() || it == '+' }
+                                    try { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone))) } catch (_: Exception) { statusMessage = "Zəng tətbiqi açıla bilmədi." }
+                                }, modifier = Modifier.weight(1f)
+                            ) { Text("ZƏNG ET") }
+                            Button(
+                                onClick = {
+                                    val phone = item.contactPhone.filter { it.isDigit() }
+                                    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + phone))) } catch (_: Exception) { statusMessage = "WhatsApp açıla bilmədi." }
+                                }, modifier = Modifier.weight(1f)
+                            ) { Text("WHATSAPP") }
+                        }
+                    }
+                    if (isAdmin && item.status == "pending") {
+                        Button(onClick = {
+                            collection.document(item.id).update("status", "active", "approved_at", FieldValue.serverTimestamp())
+                                .addOnSuccessListener { statusMessage = "Elan təsdiqləndi və yayımlandı." }
+                                .addOnFailureListener { statusMessage = "Təsdiq edilmədi: " + it.localizedMessage }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("ELANI TƏSDİQLƏ VƏ YAYIMLA") }
+                    }
+                    if (canManage) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = {
+                                editingId = item.id; editingStatus = item.status
+                                brand = item.brand; model = item.model
+                                price = item.price.toString(); condition = item.condition
+                                storage = item.storage; ram = item.ram; color = item.color
+                                description = item.description; contactPhone = item.contactPhone
+                                imageUrls = item.imageUrls; selectedImages = emptyList()
+                                showForm = true
+                            }, modifier = Modifier.weight(1f)) { Text("REDAKTƏ ET") }
+                            OutlinedButton(onClick = { deleteTarget = item }, modifier = Modifier.weight(1f), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF7777))) { Text("SİL") }
+                        }
+                        if (item.status == "active") {
+                            OutlinedButton(onClick = {
+                                collection.document(item.id).update("status", "sold", "updated_at", FieldValue.serverTimestamp())
+                                    .addOnSuccessListener { statusMessage = "Elan satılmış kimi işarələndi." }
+                                    .addOnFailureListener { statusMessage = "Status dəyişmədi: " + it.localizedMessage }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("SATILDI KİMİ İŞARƏLƏ") }
+                        }
+                    }
+                }
+            }
+        }
+        if (statusMessage.isNotBlank()) Text(statusMessage, color = Color(0xFFFFD36A), fontSize = 12.sp)
+    }
+
+    if (showForm) {
+        AlertDialog(
+            onDismissRequest = { if (!saving && !uploading) { showForm = false; clearForm() } },
+            title = { Text(if (editingId == null) "Telefon elanı əlavə et" else "Elanı redaktə et") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(brand, { brand = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Marka (məs: Samsung)") }, singleLine = true)
+                    OutlinedTextField(model, { model = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Model") }, singleLine = true)
+                    OutlinedTextField(price, { price = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Qiymət (AZN)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = condition == "Yeni", onClick = { condition = "Yeni" }, label = { Text("Yeni") })
+                        FilterChip(selected = condition == "İşlənmiş", onClick = { condition = "İşlənmiş" }, label = { Text("İşlənmiş") })
+                    }
+                    OutlinedTextField(storage, { storage = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Yaddaş (məs: 256 GB)") }, singleLine = true)
+                    OutlinedTextField(ram, { ram = it }, modifier = Modifier.fillMaxWidth(), label = { Text("RAM (məs: 8 GB)") }, singleLine = true)
+                    OutlinedTextField(color, { color = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Rəng") }, singleLine = true)
+                    OutlinedTextField(contactPhone, { contactPhone = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Əlaqə nömrəsi") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                    OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Əlavə məlumat") }, minLines = 3)
+                    OutlinedButton(onClick = { imagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth(), enabled = !uploading) {
+                        Text("ŞƏKİL SEÇ (maksimum 5) • " + (selectedImages.size + imageUrls.size))
+                    }
+                    if (imageUrls.isNotEmpty()) Text("Mövcud şəkil sayı: " + imageUrls.size, color = Color(0xFFCBD6EB), fontSize = 12.sp)
+                    if (selectedImages.isNotEmpty()) Text("Yeni seçilən şəkil sayı: " + selectedImages.size, color = Color(0xFFCBD6EB), fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { saveListing() }, enabled = !saving && !uploading) {
+                    Text(if (uploading) "ŞƏKİLLƏR YÜKLƏNİR..." else if (saving) "YADDA SAXLANIR..." else "YADDA SAXLA")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (!saving && !uploading) { showForm = false; clearForm() } }, enabled = !saving && !uploading) { Text("LƏĞV ET") }
+            }
+        )
+    }
+    if (deleteTarget != null) {
+        val target = deleteTarget!!
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Telefon elanını sil") },
+            text = { Text(target.brand + " " + target.model + " elanını silmək istəyirsiniz?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    collection.document(target.id).delete()
+                        .addOnSuccessListener { statusMessage = "Elan silindi." }
+                        .addOnFailureListener { statusMessage = "Elan silinmədi: " + it.localizedMessage }
+                    deleteTarget = null
+                }) { Text("BƏLİ, SİL", color = Color(0xFFFF7777)) }
+            },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("LƏĞV ET") } }
+        )
     }
 }
