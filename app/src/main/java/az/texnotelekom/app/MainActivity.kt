@@ -196,6 +196,20 @@ private fun triggerAdminReviewPush(reviewId: String) {
     }
 }
 
+private fun publishPhoneSaleNotice(brand: String, model: String) {
+    val title = "📱 Yeni telefon satışı elanı"
+    val body = (brand + " " + model + " — yeni elan yayımlandı.").take(180)
+    FirebaseFirestore.getInstance().collection("app_notifications").add(
+        hashMapOf(
+            "title" to title,
+            "body" to body,
+            "type" to "phone_sale",
+            "content_type" to "phone_sale",
+            "created_at" to FieldValue.serverTimestamp()
+        )
+    ).addOnSuccessListener { triggerInstantPush() }
+}
+
 private fun triggerAdminPhoneInfoReviewPush(reviewId: String) {
     val user = FirebaseAuth.getInstance().currentUser ?: return
     user.getIdToken(false).addOnSuccessListener { tokenResult ->
@@ -1677,7 +1691,7 @@ class MainActivity : FragmentActivity() {
             val id = intent?.getStringExtra("notification_info_id")?.takeIf { it.isNotBlank() } ?: return null
             return id to type
         }
-        if (type == "phone_info") return "" to type
+        if (type == "phone_info" || type == "phone_sale") return "" to type
         val id = intent?.getStringExtra("notification_program_id")?.takeIf { it.isNotBlank() } ?: return null
         return id to type
     }
@@ -3436,6 +3450,20 @@ fun TexnoTelekomApp(
     var showAdminReviewInbox by remember { mutableStateOf(false) }
     var showAdminMessagesHub by remember { mutableStateOf(false) }
     var showPhoneSales by remember { mutableStateOf(false) }
+    var newPhoneSaleCount by remember { mutableIntStateOf(0) }
+    DisposableEffect(Unit) {
+        val registration = FirebaseFirestore.getInstance().collection("phone_sales")
+            .whereEqualTo("status", "active")
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+                    newPhoneSaleCount = snapshot.documents.count { doc ->
+                        (doc.getTimestamp("created_at")?.toDate()?.time ?: 0L) >= cutoff
+                    }
+                }
+            }
+        onDispose { registration.remove() }
+    }
     var selectedPhoneInfoId by remember { mutableStateOf<String?>(null) }
     val texnoInfoLogo = remember {
         BitmapFactory.decodeResource(context.resources, R.drawable.texno_telekom_program_logo).asImageBitmap()
@@ -3745,6 +3773,16 @@ fun TexnoTelekomApp(
             selectedPhoneInfoId = target.first
             showPhoneInfoFeed = true
             showPhoneInfo = false
+            showPrograms = false
+            showGames = false
+            selectedBottomTab = 0
+            onNotificationTargetHandled()
+            return@LaunchedEffect
+        }
+        if (target.second == "phone_sale") {
+            showPhoneSales = true
+            showPhoneInfo = false
+            showPhoneInfoFeed = false
             showPrograms = false
             showGames = false
             selectedBottomTab = 0
@@ -5897,11 +5935,24 @@ fun TexnoTelekomApp(
                     HomeDesignCard("💬", "ADMİNLƏ-ƏLAQƏ", Modifier.weight(1f)) { selectedBottomTab = 3; showPrograms = false; showGames = false; showPhoneInfo = false; showPhoneInfoFeed = false; adminEntry = null; showFeedback = true }
                 }
                 Spacer(Modifier.height(14.dp))
-                HomeDesignCard("📱", "TELEFON SATIŞI", Modifier.fillMaxWidth()) { showPhoneSales = true }
+                Box(Modifier.fillMaxWidth()) {
+                    HomeDesignCard("📱", "TELEFON SATIŞI", Modifier.fillMaxWidth()) { showPhoneSales = true }
+                    if (newPhoneSaleCount > 0) {
+                        Text(
+                            "$newPhoneSaleCount YENİ",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 12.dp)
+                                .background(Color(0xFFE53935), RoundedCornerShape(20.dp))
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
 
                 // Ana səhifədə son paylaşımları göstərən Yeniliklər bölməsi.
                 run {
-                    val homeUpdateTypes = setOf("program", "game", "phone_info", "program_added", "program_updated", "game_added", "game_updated", "phone_info_added", "phone_info_updated")
+                    val homeUpdateTypes = setOf("program", "game", "phone_info", "phone_sale", "program_added", "program_updated", "game_added", "game_updated", "phone_info_added", "phone_info_updated")
                     val homeUpdates = appNoticeItems.filter { it.second.second in homeUpdateTypes }.take(3)
                     Spacer(Modifier.height(18.dp))
                     Row(
@@ -6944,6 +6995,7 @@ private fun PhoneSalesScreen(
                     saving = false
                     showForm = false
                     statusMessage = if (isAdmin) "Telefon elanı yayımlandı." else "Elanınız admin təsdiqinə göndərildi."
+                    if (isAdmin && editingId == null) publishPhoneSaleNotice(brand, model)
                     clearForm()
                 }
                 .addOnFailureListener {
@@ -7028,7 +7080,13 @@ private fun PhoneSalesScreen(
                 Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(item.brand + " " + item.model, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text(item.brand + " " + item.model, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                if (item.createdAt >= System.currentTimeMillis() - 24L * 60L * 60L * 1000L) {
+                                    Text("YENİ", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                                        modifier = Modifier.background(Color(0xFFE53935), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp))
+                                }
+                            }
                             Text(if (item.condition == "Yeni") "Yeni telefon" else "İşlənmiş telefon", color = Color(0xFFCBD6EB), fontSize = 12.sp)
                         }
                         Text(String.format(java.util.Locale.US, "%.0f ₼", item.price), color = Color(0xFFFFD36A), fontSize = 19.sp, fontWeight = FontWeight.Black)
@@ -7069,7 +7127,7 @@ private fun PhoneSalesScreen(
                     if (isAdmin && item.status == "pending") {
                         Button(onClick = {
                             collection.document(item.id).update("status", "active", "approved_at", FieldValue.serverTimestamp())
-                                .addOnSuccessListener { statusMessage = "Elan təsdiqləndi və yayımlandı." }
+                                .addOnSuccessListener { statusMessage = "Elan təsdiqləndi və yayımlandı."; publishPhoneSaleNotice(item.brand, item.model) }
                                 .addOnFailureListener { statusMessage = "Təsdiq edilmədi: " + it.localizedMessage }
                         }, modifier = Modifier.fillMaxWidth()) { Text("ELANI TƏSDİQLƏ VƏ YAYIMLA") }
                     }
