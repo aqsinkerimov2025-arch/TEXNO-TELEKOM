@@ -3455,6 +3455,7 @@ fun TexnoTelekomApp(
         // Mesajlar ekranından telefonun sistem geri düyməsi ilə birbaşa Əsas səhifəyə qayıt.
         if (showAdminMessagesHub) {
             showAdminMessagesHub = false
+            selectedBottomTab = 0
         } else if (showAdminReviewInbox) {
             showAdminReviewInbox = false
             selectedBottomTab = 0
@@ -3495,7 +3496,7 @@ fun TexnoTelekomApp(
     BackHandler(enabled = adminOpen && !showGroupManagementAdmin) { adminOpen = false }
     BackHandler(enabled = showGroupManagementAdmin) { showGroupManagementAdmin = false }
     BackHandler(
-        enabled = !showGroupChat && !showAdminReviewInbox && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
+        enabled = !showGroupChat && !showAdminMessagesHub && !showAdminReviewInbox && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
             !showFeedback && !showAbout && !showSecurity && !showSettings && !adminOpen && !showGroupManagementAdmin
     ) {
         when {
