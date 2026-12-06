@@ -6959,8 +6959,8 @@ private fun PhoneSalesScreen(
             fun uploadNext(index: Int) {
                 if (index >= selectedImages.size) {
                     uploading = false
-                    imageUrls = uploaded.toList()
-                    writeListing(uploaded)
+                    imageUrls = (imageUrls + uploaded).take(5)
+                    writeListing((imageUrls + uploaded).take(5))
                     return
                 }
                 uploadPhoneImage(context, selectedImages[index]) { result ->
