@@ -6959,8 +6959,9 @@ private fun PhoneSalesScreen(
             fun uploadNext(index: Int) {
                 if (index >= selectedImages.size) {
                     uploading = false
-                    imageUrls = (imageUrls + uploaded).take(5)
-                    writeListing((imageUrls + uploaded).take(5))
+                    val combinedUrls = (imageUrls + uploaded).take(5)
+                    imageUrls = combinedUrls
+                    writeListing(combinedUrls)
                     return
                 }
                 uploadPhoneImage(context, selectedImages[index]) { result ->
