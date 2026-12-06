@@ -212,6 +212,57 @@ service cloud.firestore {
       allow delete: if request.auth != null
         && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
     }
+
+    match /phone_sales/{listingId} {
+      allow read: if request.auth != null
+        && (request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3"
+          || resource.data.status == "active"
+          || resource.data.seller_uid == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly([
+          "seller_uid", "seller_name", "brand", "model", "price", "condition",
+          "storage", "ram", "color", "description", "contact_phone",
+          "image_urls", "status", "created_at", "updated_at"
+        ])
+        && request.resource.data.seller_uid == request.auth.uid
+        && request.resource.data.seller_name is string
+        && request.resource.data.brand is string
+        && request.resource.data.brand.size() > 0
+        && request.resource.data.model is string
+        && request.resource.data.model.size() > 0
+        && request.resource.data.price is number
+        && request.resource.data.price > 0
+        && request.resource.data.condition in ["Yeni", "İşlənmiş"]
+        && request.resource.data.storage is string
+        && request.resource.data.ram is string
+        && request.resource.data.color is string
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1200
+        && request.resource.data.contact_phone is string
+        && request.resource.data.contact_phone.size() > 0
+        && request.resource.data.image_urls is list
+        && request.resource.data.image_urls.size() <= 5
+        && request.resource.data.status == (request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3" ? "active" : "pending")
+        && request.resource.data.created_at is timestamp
+        && request.resource.data.updated_at is timestamp;
+      allow update: if request.auth != null
+        && (
+          request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3"
+          || (
+            resource.data.seller_uid == request.auth.uid
+            && request.resource.data.seller_uid == resource.data.seller_uid
+            && request.resource.data.status == "pending"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              "seller_name", "brand", "model", "price", "condition", "storage",
+              "ram", "color", "description", "contact_phone", "image_urls",
+              "status", "updated_at"
+            ])
+          )
+        );
+      allow delete: if request.auth != null
+        && (request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3"
+          || resource.data.seller_uid == request.auth.uid);
+    }
   }
 }
 // Re-deploy current group access rules to the texno-telekom Firebase project.
