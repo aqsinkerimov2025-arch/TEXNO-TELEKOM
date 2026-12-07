@@ -2522,6 +2522,21 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             }
                         }
                     }
+                    if (!selfProfile) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(Color(0x22FF2868))
+                            .border(1.5.dp, Color(0xFFFF2868), RoundedCornerShape(16.dp))
+                            .clickable {
+                                setGroupUserBlocked(member.first, !blocked)
+                                selectedGroupMemberProfile = null
+                            }.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center) {
+                            Text("⊘", color = Color(0xFFFF2868), fontSize = 23.sp)
+                            Text(if (blocked) "  BLOKDAN ÇIXAR" else "  BLOK ET",
+                                color = Color(0xFFFF477A), fontSize = 14.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         @Composable fun StatCard(title: String, value: String, glyph: String, tint: Color) {
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(17.dp)).background(cardBg)
@@ -2595,9 +2610,6 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             }
                         }
                         if (!selfProfile) {
-                            DangerAction(if (blocked) "BLOKDAN ÇIXAR" else "BLOK ET", "⊘", Color(0xFFFF2868)) {
-                                setGroupUserBlocked(member.first, !blocked); selectedGroupMemberProfile = null
-                            }
                             DangerAction("ŞİKAYƏT ET", "⚠", Color(0xFFFFA51F)) {
                                 status = "Şikayət göndərmək üçün adminlə əlaqə saxlayın."
                             }
