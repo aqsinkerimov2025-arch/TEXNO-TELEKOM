@@ -2448,8 +2448,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 Column(Modifier.fillMaxSize()
                     .background(Brush.verticalGradient(listOf(Color(0xFF080016), Color(0xFF10052B), Color(0xFF02020A))))
                     .navigationBarsPadding().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("×", color = Color.White, fontSize = 34.sp,
                             modifier = Modifier.clip(CircleShape).background(Color(0xFF171225))
@@ -2463,7 +2463,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         .background(Brush.linearGradient(listOf(Color(0xFF21004B), Color(0xFF080817), Color(0xFF12002D))))
                         .border(1.dp, purple.copy(alpha = .8f), RoundedCornerShape(26.dp)).padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(118.dp).clip(CircleShape).background(Color.Black)
+                        Box(.size(88.dp).clip(CircleShape).background(Color.Black)
                             .border(3.dp, Brush.linearGradient(listOf(purple, cyan)), CircleShape), contentAlignment = Alignment.Center) {
                             val photo = groupMemberPhotos[member.first].orEmpty()
                             if (photo.isNotBlank()) AsyncImage(model = photo, contentDescription = "Profil şəkli",
@@ -2477,7 +2477,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 .border(2.dp, Color.Black, CircleShape))
                         }
                         Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(member.second, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                            Text(member.second, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
                             Text("✦  ${if (adminProfile) "Qrup Admini" else "Qrup Üzvü"}",
                                 color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(purple.copy(alpha = .55f)).padding(horizontal = 12.dp, vertical = 6.dp))
@@ -2496,7 +2496,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 .clickable(onClick = action).padding(vertical = 12.dp, horizontal = 3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(glyph, color = tint, fontSize = 23.sp)
-                                Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                                Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                             }
                         }
                         ProfileAction("Mesaj yaz", "▤", cyan) {
@@ -2506,7 +2506,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         }
                         ProfileAction("Zəng et", "☎", cyan) { status = "Bu üzv üçün telefon nömrəsi qeyd edilməyib." }
                         ProfileAction("Video zəng", "▣", cyan) { status = "Video zəng üçün tətbiqdə zəng xidməti qoşulmayıb." }
-                        ProfileAction(when { favoriteLoading -> "Yoxlanılır…"; favoriteOn -> "İzləmədən çıxar"; else -> "İzləyə əlavə et" }, if (favoriteOn) "★" else "♟", purple) {
+                        ProfileAction(when { favoriteLoading -> "Yoxlanır"; favoriteOn -> "İzlənir"; else -> "İzlə" }, if (favoriteOn) "★" else "♟", purple) {
                             if (favoriteLoading) status = "İzləmə məlumatı yoxlanılır, bir az gözlə."
                             else if (currentUid.isBlank()) status = "İzləmək üçün əvvəlcə hesabla daxil ol."
                             else if (selfProfile) status = "Özünü izləmə siyahısına əlavə edə bilməzsən."
@@ -2533,11 +2533,11 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             }
                         }
                         StatCard("Mesaj sayı", memberMessages.size.toString(), "▰", cyan)
-                        StatCard("Qrupda qalır", "Tarix məlum deyil", "▦", purple)
+                        StatCard("Qrupda qalır", "—", "▦", purple)
                         StatCard("Son aktivlik", if (member.third) "İndi" else "Oflayn", "◷", cyan)
                     }
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cardBg)
-                        .border(1.dp, Color(0xFF39275A), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp)) {
+                        .border(1.dp, Color(0xFF39275A), RoundedCornerShape(20.dp)).padding(horizontal = 11.dp)) {
                         Row(Modifier.fillMaxWidth().clickable { status = "İstifadəçi: ${member.second}" }.padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Text("ⓘ", color = purple, fontSize = 25.sp)
@@ -2548,7 +2548,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             Text("›", color = Color(0xFFB9A5E9), fontSize = 28.sp)
                         }
                         HorizontalDivider(color = Color(0xFF302449))
-                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("♟", color = purple, fontSize = 23.sp)
                             Text("Qrupda rolu", color = Color.White, modifier = Modifier.weight(1f).padding(start = 13.dp), fontSize = 14.sp)
                             Text(if (adminProfile) "✦ Admin" else "✦ Üzv", color = purple, fontWeight = FontWeight.Bold)
@@ -2557,7 +2557,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         Row(Modifier.fillMaxWidth().clickable {
                             statusesOn = !statusesOn
                             profilePrefs.edit().putBoolean("statuses_${member.first}", statusesOn).apply()
-                        }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("★", color = Color(0xFFFFC928), fontSize = 24.sp)
                             Text("Statusları gör", color = Color.White, modifier = Modifier.weight(1f).padding(start = 13.dp), fontSize = 14.sp)
                             Switch(checked = statusesOn, onCheckedChange = {
@@ -2611,7 +2611,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                         .background(Brush.horizontalGradient(listOf(Color(0xFF4B00C8), Color(0xFF10002E), Color(0xFF4B00C8))))
                         .border(1.dp, purple, RoundedCornerShape(20.dp))
-                        .clickable { selectedGroupMemberProfile = null }.padding(vertical = 16.dp),
+                        .clickable { selectedGroupMemberProfile = null }.padding(vertical = 11.dp),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         Text("↶   BAĞLA", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
                     }
