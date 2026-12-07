@@ -2428,7 +2428,16 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 val profilePrefs = remember { context.getSharedPreferences("texno_group_profile", Context.MODE_PRIVATE) }
                 var notificationsOn by remember(member.first) { mutableStateOf(profilePrefs.getBoolean("notify_${member.first}", true)) }
                 var statusesOn by remember(member.first) { mutableStateOf(profilePrefs.getBoolean("statuses_${member.first}", true)) }
-                var favoriteOn by remember(member.first) { mutableStateOf(profilePrefs.getBoolean("favorite_${member.first}", false)) }
+                var favoriteOn by remember(member.first, currentUid) { mutableStateOf(false) }
+                var favoriteLoading by remember(member.first, currentUid) { mutableStateOf(true) }
+                LaunchedEffect(member.first, currentUid) {
+                    if (currentUid.isNotBlank() && currentUid != member.first) {
+                        db.collection("group_follows").document(currentUid)
+                            .collection("following").document(member.first).get()
+                            .addOnSuccessListener { doc -> favoriteOn = doc.exists(); favoriteLoading = false }
+                            .addOnFailureListener { favoriteLoading = false; status = "İzləmə məlumatı yüklənmədi: ${it.localizedMessage}" }
+                    } else { favoriteOn = false; favoriteLoading = false }
+                }
                 val memberMessages = allGroupMessages.filter { it.uid == member.first }
                 val mediaCount = memberMessages.count { it.imageUrl.isNotBlank() || it.audioUrl.isNotBlank() || it.videoUrl.isNotBlank() }
                 fun copyProfileLink() {
@@ -2497,10 +2506,20 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         }
                         ProfileAction("Zəng et", "☎", cyan) { status = "Bu üzv üçün telefon nömrəsi qeyd edilməyib." }
                         ProfileAction("Video zəng", "▣", cyan) { status = "Video zəng üçün tətbiqdə zəng xidməti qoşulmayıb." }
-                        ProfileAction(if (favoriteOn) "Sevimlidən sil" else "İzləyə əlavə et", "♟", purple) {
-                            favoriteOn = !favoriteOn
-                            profilePrefs.edit().putBoolean("favorite_${member.first}", favoriteOn).apply()
-                            status = if (favoriteOn) "İstifadəçi sevimlilərə əlavə edildi." else "Sevimlilərdən çıxarıldı."
+                        ProfileAction(when { favoriteLoading -> "Yoxlanılır…"; favoriteOn -> "İzləmədən çıxar"; else -> "İzləyə əlavə et" }, if (favoriteOn) "★" else "♟", purple) {
+                            if (favoriteLoading) status = "İzləmə məlumatı yoxlanılır, bir az gözlə."
+                            else if (currentUid.isBlank()) status = "İzləmək üçün əvvəlcə hesabla daxil ol."
+                            else if (selfProfile) status = "Özünü izləmə siyahısına əlavə edə bilməzsən."
+                            else {
+                                favoriteLoading = true
+                                val followRef = db.collection("group_follows").document(currentUid).collection("following").document(member.first)
+                                if (favoriteOn) followRef.delete().addOnSuccessListener {
+                                    favoriteOn = false; favoriteLoading = false; status = "${member.second} izləmə siyahından çıxarıldı."
+                                }.addOnFailureListener { favoriteLoading = false; status = "İzləmədən çıxarmaq alınmadı: ${it.localizedMessage}" }
+                                else followRef.set(mapOf("follower_uid" to currentUid, "followed_uid" to member.first, "followed_nickname" to member.second, "created_at" to FieldValue.serverTimestamp()))
+                                    .addOnSuccessListener { favoriteOn = true; favoriteLoading = false; status = "${member.second} izləmə siyahına əlavə edildi." }
+                                    .addOnFailureListener { favoriteLoading = false; status = "İzləməyə əlavə etmək alınmadı: ${it.localizedMessage}" }
+                            }
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
