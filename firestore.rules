@@ -158,6 +158,20 @@ service cloud.firestore {
     }
     match /group_user_blocks/{blockerUid} {
       allow read, create, update, delete: if request.auth != null && request.auth.uid == blockerUid;
+    }    // Each signed-in user can manage only their own following list.
+    match /group_follows/{followerUid}/following/{followedUid} {
+      allow read: if request.auth != null && request.auth.uid == followerUid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == followerUid
+        && followerUid != followedUid
+        && request.resource.data.keys().hasOnly(["follower_uid", "followed_uid", "followed_nickname", "created_at"])
+        && request.resource.data.follower_uid == request.auth.uid
+        && request.resource.data.followed_uid == followedUid
+        && request.resource.data.followed_nickname is string
+        && request.resource.data.followed_nickname.size() > 0
+        && request.resource.data.followed_nickname.size() <= 50
+        && request.resource.data.created_at is timestamp;
+      allow delete: if request.auth != null && request.auth.uid == followerUid;
     }
     match /group_presence/{memberUid} {
       allow read: if request.auth != null;
