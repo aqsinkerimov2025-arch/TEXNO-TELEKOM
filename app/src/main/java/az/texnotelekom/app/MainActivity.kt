@@ -2530,6 +2530,14 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             Text("   $label", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         }
                     }
+                    if (member.first != currentUid) {
+                        val alreadyBlocked = member.first in blockedGroupUids
+                        ProfileAction(if (alreadyBlocked) "BLOKDAN ÇIXAR" else "BLOK ET", "⊘",
+                            if (alreadyBlocked) Color(0xFF145B43) else Color(0xFF9F1239)) {
+                            setGroupUserBlocked(member.first, !alreadyBlocked)
+                            selectedGroupMemberProfile = null
+                        }
+                    }
                     ProfileAction("Mesaj yaz", "●", Color(0xFF211A49)) {
                         val lastMessage = messages.lastOrNull { it.uid == member.first }
                         if (lastMessage != null) {
@@ -2537,13 +2545,6 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             selectedGroupMemberProfile = null
                         } else {
                             status = "Bu istifadəçinin qrupda cavab veriləcək mesajı tapılmadı."
-                        }
-                    }
-                    if (member.first != currentUid) {
-                        ProfileAction(if (member.first in blockedGroupUids) "Blokdan çıxar" else "Blok et", "⊘",
-                            Color(0xFF451522)) {
-                            setGroupUserBlocked(member.first, member.first !in blockedGroupUids)
-                            selectedGroupMemberProfile = null
                         }
                     }
                     ProfileAction("Məlumat", "ⓘ", Color(0xFF211A49)) {
