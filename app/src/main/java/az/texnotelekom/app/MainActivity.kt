@@ -1007,6 +1007,7 @@ data class ChannelPost(
 )
 data class PhoneInfo(val id: String, val title: String, val body: String, val imageUrl: String, val stickerUrl: String, val stickerMime: String, val createdAt: Long = 0L)
 data class ChannelMessage(val id: String, val title: String, val body: String, val imageUrl: String, val createdAt: Long)
+data class TexnoStatus(val id: String, val uid: String, val nickname: String, val type: String, val text: String, val mediaUrl: String, val background: String, val createdAt: Long, val expiresAt: Long)
 data class GroupChatMessage(val id: String, val uid: String, val nickname: String, val text: String, val imageUrl: String, val audioUrl: String, val videoUrl: String = "", val createdAt: Long, val replyToId: String = "", val replyToNickname: String = "", val replyToText: String = "")
 
 
@@ -3073,6 +3074,214 @@ private fun GroupManagementAdminPanel() {
     }
 }
 
+
+@Composable
+private fun StatusStrip(onOpen: () -> Unit) {
+    val db = remember { FirebaseFirestore.getInstance() }
+    var items by remember { mutableStateOf<List<TexnoStatus>>(emptyList()) }
+    DisposableEffect(Unit) {
+        val listener = db.collection("statuses").addSnapshotListener { snap, error ->
+            if (error == null && snap != null) {
+                val now = System.currentTimeMillis()
+                items = snap.documents.mapNotNull { d ->
+                    val expiry = d.getTimestamp("expires_at")?.toDate()?.time ?: 0L
+                    if (expiry <= now) null else TexnoStatus(d.id, d.getString("uid").orEmpty(),
+                        d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" }, d.getString("type").orEmpty(),
+                        d.getString("text").orEmpty(), d.getString("media_url").orEmpty(), d.getString("background").orEmpty(),
+                        d.getTimestamp("created_at")?.toDate()?.time ?: 0L, expiry)
+                }.sortedByDescending { it.createdAt }
+            }
+        }
+        onDispose { listener.remove() }
+    }
+    val grouped = items.groupBy { it.uid }.values.mapNotNull { it.maxByOrNull { item -> item.createdAt } }.sortedByDescending { it.createdAt }
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("STATUSLAR", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            Text("Hamısına bax  ›", color = Color(0xFF58B8FF), fontSize = 12.sp, modifier = Modifier.clickable(onClick = onOpen))
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            val currentUid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onOpen)) {
+                Box(Modifier.size(62.dp).border(2.dp, Color(0xFF24D17E), CircleShape).padding(4.dp)
+                    .background(Color(0xFF14243C), CircleShape), contentAlignment = Alignment.Center) {
+                    Text("＋", color = Color.White, fontSize = 30.sp)
+                }
+                Text("Mənim statusum", color = Color.White, fontSize = 10.sp, maxLines = 1)
+            }
+            grouped.filter { it.uid != currentUid }.take(15).forEach { item ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onOpen)) {
+                    Box(Modifier.size(62.dp).border(2.dp, Color(0xFF24D17E), CircleShape).padding(4.dp)
+                        .clip(CircleShape).background(Color(0xFF17243A)), contentAlignment = Alignment.Center) {
+                        if (item.type == "image") AsyncImage(model = item.mediaUrl, contentDescription = null, modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                        else Text(if (item.type == "video") "▶" else item.nickname.take(1).uppercase(), color = Color(0xFFFFD36A), fontSize = 23.sp, fontWeight = FontWeight.Black)
+                    }
+                    Text(item.nickname.take(12), color = Color.White, fontSize = 10.sp, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val db = remember { FirebaseFirestore.getInstance() }
+    val user = FirebaseAuth.getInstance().currentUser
+    val uid = user?.uid.orEmpty()
+    var nickname by remember(uid) { mutableStateOf(user?.displayName?.takeIf { it.isNotBlank() } ?: "İstifadəçi") }
+    var statuses by remember { mutableStateOf<List<TexnoStatus>>(emptyList()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var note by remember { mutableStateOf("") }
+    var draft by remember { mutableStateOf("") }
+    var selectedBackground by remember { mutableStateOf("#1769FF") }
+    var uploading by remember { mutableStateOf(false) }
+    var textDialog by remember { mutableStateOf(false) }
+    var selectedStatus by remember { mutableStateOf<TexnoStatus?>(null) }
+    var viewers by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showViewers by remember { mutableStateOf(false) }
+    val colors = listOf("#1769FF", "#8E24AA", "#D84315", "#00897B", "#263238", "#C2185B")
+
+    DisposableEffect(uid) {
+        val profileListener = if (uid.isNotBlank()) db.collection("group_presence").document(uid)
+            .addSnapshotListener { doc, _ -> nickname = doc?.getString("nickname")?.takeIf { it.isNotBlank() } ?: nickname } else null
+        val listener = db.collection("statuses").addSnapshotListener { snap, error ->
+            if (error != null) note = "Statuslar yüklənmədi: " + error.localizedMessage
+            else if (snap != null) statuses = snap.documents.mapNotNull { d ->
+                val expiry = d.getTimestamp("expires_at")?.toDate()?.time ?: 0L
+                if (expiry <= System.currentTimeMillis()) null else TexnoStatus(d.id, d.getString("uid").orEmpty(),
+                    d.getString("nickname").orEmpty().ifBlank { "İstifadəçi" }, d.getString("type").orEmpty(),
+                    d.getString("text").orEmpty(), d.getString("media_url").orEmpty(), d.getString("background").orEmpty(),
+                    d.getTimestamp("created_at")?.toDate()?.time ?: 0L, expiry)
+            }.sortedByDescending { it.createdAt }
+        }
+        onDispose { profileListener?.remove(); listener.remove() }
+    }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(60_000) } }
+
+    fun saveStatus(type: String, text: String = "", url: String = "", background: String = "") {
+        if (uid.isBlank()) { note = "Status paylaşmaq üçün hesaba daxil olun."; return }
+        val expiry = com.google.firebase.Timestamp(java.util.Date(System.currentTimeMillis() + 24L * 60L * 60L * 1000L))
+        db.collection("statuses").add(hashMapOf("uid" to uid, "nickname" to nickname.take(50), "type" to type,
+            "text" to text.take(500), "media_url" to url, "background" to background,
+            "created_at" to FieldValue.serverTimestamp(), "expires_at" to expiry))
+            .addOnSuccessListener { note = "Status paylaşıldı."; uploading = false; draft = ""; textDialog = false }
+            .addOnFailureListener { note = "Status paylaşılmadı: " + it.localizedMessage; uploading = false }
+    }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && !uploading) {
+            uploading = true; note = "Şəkil yüklənir..."
+            uploadPhoneImage(context, uri) { result ->
+                result.onSuccess { saveStatus("image", url = it) }
+                    .onFailure { note = "Şəkil yüklənmədi: " + it.localizedMessage; uploading = false }
+            }
+        }
+    }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && !uploading) {
+            uploading = true; note = "Video yüklənir..."
+            uploadGroupVideo(context, uri) { result ->
+                result.onSuccess { saveStatus("video", url = it) }
+                    .onFailure { note = "Video yüklənmədi: " + it.localizedMessage; uploading = false }
+            }
+        }
+    }
+    fun openStatus(item: TexnoStatus) {
+        selectedStatus = item
+        if (uid.isNotBlank() && item.uid != uid) {
+            db.collection("statuses").document(item.id).collection("status_views").document(uid).set(
+                mapOf("uid" to uid, "nickname" to nickname.take(50), "viewed_at" to FieldValue.serverTimestamp()))
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFF050A18)).statusBarsPadding().navigationBarsPadding().padding(16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable(onClick = onBack).padding(end = 12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("STATUSLAR", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Text("Paylaşımlar 24 saat görünür", color = Color(0xFF9FB0CC), fontSize = 12.sp)
+            }
+            Text("◉", color = Color(0xFF24D17E), fontSize = 25.sp)
+        }
+        if (uid.isBlank()) Text("Status paylaşmaq üçün hesaba daxil olun.", color = Color.White, modifier = Modifier.padding(top = 18.dp))
+        else Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("STATUS PAYLAŞ", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { textDialog = true }, modifier = Modifier.weight(1f), enabled = !uploading) { Text("Aa Mətn") }
+                OutlinedButton(onClick = { imagePicker.launch("image/*") }, modifier = Modifier.weight(1f), enabled = !uploading) { Text("▧ Şəkil") }
+                OutlinedButton(onClick = { videoPicker.launch("video/*") }, modifier = Modifier.weight(1f), enabled = !uploading) { Text("▶ Video") }
+            }
+            if (uploading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        if (note.isNotBlank()) Text(note, color = Color(0xFFFFD36A), fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+        Text("SON STATUSLAR", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            val active = statuses.filter { it.expiresAt > now }
+            if (active.isEmpty()) Text("Hələ status paylaşılmayıb.", color = Color(0xFFCBD6EB), modifier = Modifier.fillMaxWidth().padding(25.dp), textAlign = TextAlign.Center)
+            active.forEach { item ->
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D)), shape = RoundedCornerShape(16.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable { openStatus(item) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF203451)), contentAlignment = Alignment.Center) {
+                            if (item.type == "image") AsyncImage(model = item.mediaUrl, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            else Text(if (item.type == "video") "▶" else item.nickname.take(1).uppercase(), color = Color.White, fontSize = 22.sp)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(item.nickname, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(when(item.type) { "image" -> "Şəkil statusu"; "video" -> "Video statusu"; else -> item.text.take(45) }, color = Color(0xFFCBD6EB), fontSize = 12.sp, maxLines = 1)
+                        }
+                        if (item.uid == uid) {
+                            TextButton(onClick = { db.collection("statuses").document(item.id).delete().addOnSuccessListener { note = "Status silindi." }.addOnFailureListener { note = "Status silinmədi: " + it.localizedMessage } }) { Text("SİL", color = Color(0xFFFF7777)) }
+                            TextButton(onClick = {
+                                db.collection("statuses").document(item.id).collection("status_views").get().addOnSuccessListener { snap ->
+                                    viewers = snap.documents.map { it.getString("nickname").orEmpty().ifBlank { "İstifadəçi" } }
+                                    showViewers = true
+                                }.addOnFailureListener { note = "Baxış siyahısı açılmadı: " + it.localizedMessage }
+                            }) { Text("👁", color = Color(0xFF58B8FF)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    selectedStatus?.let { item ->
+        Dialog(onDismissRequest = { selectedStatus = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                when(item.type) {
+                    "image" -> AsyncImage(model = item.mediaUrl, contentDescription = "Status şəkli", modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp), contentScale = ContentScale.Fit)
+                    "video" -> GroupVideoPlayer(item.mediaUrl)
+                    else -> Box(Modifier.fillMaxWidth().padding(25.dp).clip(RoundedCornerShape(20.dp)).background(remoteColor(item.background, Color(0xFF1769FF))).padding(28.dp), contentAlignment = Alignment.Center) {
+                        Text(item.text, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    }
+                }
+                Text(item.nickname, color = Color.White, modifier = Modifier.align(Alignment.TopStart).padding(22.dp), fontWeight = FontWeight.Bold)
+                Text("✕", color = Color.White, fontSize = 28.sp, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp).clickable { selectedStatus = null })
+            }
+        }
+    }
+    if (textDialog) AlertDialog(
+        onDismissRequest = { textDialog = false }, title = { Text("Mətn statusu") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(draft, { if (it.length <= 500) draft = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Nə paylaşmaq istəyirsiniz?") }, minLines = 3)
+                Text("Fon rəngi", fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    colors.forEach { color ->
+                        Box(Modifier.size(30.dp).clip(CircleShape).background(remoteColor(color, Color.Blue))
+                            .border(if (selectedBackground == color) 3.dp else 1.dp, Color.White, CircleShape).clickable { selectedBackground = color })
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { saveStatus("text", text = draft.trim(), background = selectedBackground) }, enabled = draft.isNotBlank()) { Text("PAYLAŞ") } },
+        dismissButton = { TextButton(onClick = { textDialog = false }) { Text("LƏĞV ET") } }
+    )
+    if (showViewers) AlertDialog(
+        onDismissRequest = { showViewers = false }, title = { Text("Statusa baxanlar (" + viewers.size + ")") },
+        text = { Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) { viewers.forEach { Text("👁 " + it, modifier = Modifier.padding(vertical = 5.dp)) } } },
+        confirmButton = { TextButton(onClick = { showViewers = false }) { Text("BAĞLA") } }
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TexnoTelekomApp(
@@ -3450,6 +3659,7 @@ fun TexnoTelekomApp(
     var showAdminReviewInbox by remember { mutableStateOf(false) }
     var showAdminMessagesHub by remember { mutableStateOf(false) }
     var showPhoneSales by remember { mutableStateOf(false) }
+    var showStatuses by remember { mutableStateOf(false) }
     var newPhoneSaleCount by remember { mutableIntStateOf(0) }
     DisposableEffect(Unit) {
         val registration = FirebaseFirestore.getInstance().collection("phone_sales")
@@ -3480,9 +3690,11 @@ fun TexnoTelekomApp(
 
     var notificationProgramId by remember { mutableStateOf<String?>(null) }
     val notificationItemBringIntoView = remember { BringIntoViewRequester() }
-    BackHandler(enabled = showPhoneSales || showAdminMessagesHub || showAdminReviewInbox || showPhoneInfoFeed || showAppUpdates || showPrograms || showProgramArchive || showGames || showFeedback || showAbout || showSecurity || showSettings) {
+    BackHandler(enabled = showStatuses || showPhoneSales || showAdminMessagesHub || showAdminReviewInbox || showPhoneInfoFeed || showAppUpdates || showPrograms || showProgramArchive || showGames || showFeedback || showAbout || showSecurity || showSettings) {
         // Mesajlar ekranından telefonun sistem geri düyməsi ilə birbaşa Əsas səhifəyə qayıt.
-        if (showPhoneSales) {
+        if (showStatuses) {
+            showStatuses = false
+        } else if (showPhoneSales) {
             showPhoneSales = false
             selectedBottomTab = 0
         } else if (showAdminMessagesHub) {
@@ -4967,6 +5179,11 @@ fun TexnoTelekomApp(
             }
         }
         Column(Modifier.fillMaxSize()) {
+            if (showStatuses) {
+                Dialog(onDismissRequest = { showStatuses = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    StatusScreen(onBack = { showStatuses = false })
+                }
+            }
             if (showPhoneSales) {
                 PhoneSalesScreen(
                     db = db,
@@ -5665,6 +5882,7 @@ fun TexnoTelekomApp(
                 }
             } else {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 12.dp).padding(bottom = 28.dp)) {
+                StatusStrip(onOpen = { showStatuses = true })
                 val notificationBellTransition = rememberInfiniteTransition()
                 val notificationBellRotation by notificationBellTransition.animateFloat(
                     initialValue = -12f,
