@@ -216,7 +216,7 @@ service cloud.firestore {
     match /statuses/{statusId} {
       // The app filters expired statuses with expires_at in its query and UI.
       // Firestore cannot prove a client-side Timestamp.now() filter is later than request.time.
-      allow read: if request.auth != null;
+      allow read: if true;
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly([
           "uid", "nickname", "type", "text", "media_url", "background", "created_at", "expires_at"
