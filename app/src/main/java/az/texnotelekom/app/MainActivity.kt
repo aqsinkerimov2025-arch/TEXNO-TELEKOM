@@ -2447,8 +2447,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 }
                 Column(Modifier.fillMaxSize()
                     .background(Brush.verticalGradient(listOf(Color(0xFF080016), Color(0xFF10052B), Color(0xFF02020A))))
-                    .navigationBarsPadding().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("×", color = Color.White, fontSize = 34.sp,
@@ -2461,9 +2461,9 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFF21004B), Color(0xFF080817), Color(0xFF12002D))))
-                        .border(1.dp, purple.copy(alpha = .8f), RoundedCornerShape(26.dp)).padding(14.dp),
+                        .border(1.dp, purple.copy(alpha = .8f), RoundedCornerShape(26.dp)).padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(88.dp).clip(CircleShape).background(Color.Black)
+                        Box(Modifier.size(76.dp).clip(CircleShape).background(Color.Black)
                             .border(3.dp, Brush.linearGradient(listOf(purple, cyan)), CircleShape), contentAlignment = Alignment.Center) {
                             val photo = groupMemberPhotos[member.first].orEmpty()
                             if (photo.isNotBlank()) AsyncImage(model = photo, contentDescription = "Profil şəkli",
@@ -2493,10 +2493,10 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                                 .background(Brush.verticalGradient(listOf(Color(0xFF1B1233), Color(0xFF090817))))
                                 .border(1.dp, tint.copy(alpha = .75f), RoundedCornerShape(16.dp))
-                                .clickable(onClick = action).padding(vertical = 12.dp, horizontal = 3.dp),
+                                .clickable(onClick = action).padding(vertical = 8.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(glyph, color = tint, fontSize = 23.sp)
-                                Text(label, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                Text(label, color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, softWrap = true)
                             }
                         }
                         ProfileAction("Mesaj yaz", "▤", cyan) {
@@ -2540,11 +2540,11 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         @Composable fun StatCard(title: String, value: String, glyph: String, tint: Color) {
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(17.dp)).background(cardBg)
-                                .border(1.dp, Color(0xFF302449), RoundedCornerShape(17.dp)).padding(11.dp),
+                                .border(1.dp, Color(0xFF302449), RoundedCornerShape(17.dp)).padding(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(glyph, color = tint, fontSize = 23.sp)
                                 Text(title, color = Color(0xFFC7B9E3), fontSize = 10.sp)
-                                Text(value, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
                             }
                         }
                         StatCard("Mesaj sayı", memberMessages.size.toString(), "▰", cyan)
@@ -2623,7 +2623,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                         .background(Brush.horizontalGradient(listOf(Color(0xFF4B00C8), Color(0xFF10002E), Color(0xFF4B00C8))))
                         .border(1.dp, purple, RoundedCornerShape(20.dp))
-                        .clickable { selectedGroupMemberProfile = null }.padding(vertical = 11.dp),
+                        .clickable { selectedGroupMemberProfile = null }.padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         Text("↶   BAĞLA", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
                     }
