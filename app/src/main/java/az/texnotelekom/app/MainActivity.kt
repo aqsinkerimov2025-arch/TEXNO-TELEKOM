@@ -2463,7 +2463,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         .background(Brush.linearGradient(listOf(Color(0xFF21004B), Color(0xFF080817), Color(0xFF12002D))))
                         .border(1.dp, purple.copy(alpha = .8f), RoundedCornerShape(26.dp)).padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Box(.size(88.dp).clip(CircleShape).background(Color.Black)
+                        Box(Modifier.size(88.dp).clip(CircleShape).background(Color.Black)
                             .border(3.dp, Brush.linearGradient(listOf(purple, cyan)), CircleShape), contentAlignment = Alignment.Center) {
                             val photo = groupMemberPhotos[member.first].orEmpty()
                             if (photo.isNotBlank()) AsyncImage(model = photo, contentDescription = "Profil şəkli",
