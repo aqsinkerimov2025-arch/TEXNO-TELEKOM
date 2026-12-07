@@ -3079,6 +3079,7 @@ private fun GroupManagementAdminPanel() {
 private fun StatusStrip(onOpen: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     var items by remember { mutableStateOf<List<TexnoStatus>>(emptyList()) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     DisposableEffect(Unit) {
         val listener = db.collection("statuses").whereGreaterThan("expires_at", com.google.firebase.Timestamp.now()).addSnapshotListener { snap, error ->
             if (error == null && snap != null) {
@@ -3094,7 +3095,8 @@ private fun StatusStrip(onOpen: () -> Unit) {
         }
         onDispose { listener.remove() }
     }
-    val grouped = items.groupBy { it.uid }.values.mapNotNull { it.maxByOrNull { item -> item.createdAt } }.sortedByDescending { it.createdAt }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(60_000) } }
+    val grouped = items.filter { it.expiresAt > now }.groupBy { it.uid }.values.mapNotNull { it.maxByOrNull { item -> item.createdAt } }.sortedByDescending { it.createdAt }
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("STATUSLAR", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
@@ -3139,6 +3141,7 @@ private fun StatusScreen(onBack: () -> Unit) {
     var textDialog by remember { mutableStateOf(false) }
     var selectedStatus by remember { mutableStateOf<TexnoStatus?>(null) }
     var viewers by remember { mutableStateOf<List<String>>(emptyList()) }
+    var viewCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var showViewers by remember { mutableStateOf(false) }
     val colors = listOf("#1769FF", "#8E24AA", "#D84315", "#00897B", "#263238", "#C2185B")
 
@@ -3158,6 +3161,15 @@ private fun StatusScreen(onBack: () -> Unit) {
         onDispose { profileListener?.remove(); listener.remove() }
     }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(60_000) } }
+    DisposableEffect(statuses, uid) {
+        val registrations = statuses.filter { it.uid == uid }.map { item ->
+            db.collection("statuses").document(item.id).collection("status_views")
+                .addSnapshotListener { snap, _ ->
+                    viewCounts = viewCounts + (item.id to (snap?.size() ?: 0))
+                }
+        }
+        onDispose { registrations.forEach { it.remove() } }
+    }
 
     fun saveStatus(type: String, text: String = "", url: String = "", background: String = "") {
         if (uid.isBlank()) { note = "Status paylaşmaq üçün hesaba daxil olun."; return }
@@ -3236,7 +3248,7 @@ private fun StatusScreen(onBack: () -> Unit) {
                                     viewers = snap.documents.map { it.getString("nickname").orEmpty().ifBlank { "İstifadəçi" } }
                                     showViewers = true
                                 }.addOnFailureListener { note = "Baxış siyahısı açılmadı: " + it.localizedMessage }
-                            }) { Text("👁", color = Color(0xFF58B8FF)) }
+                            }) { Text("👁 " + (viewCounts[item.id] ?: 0), color = Color(0xFF58B8FF)) }
                         }
                     }
                 }
@@ -3254,6 +3266,12 @@ private fun StatusScreen(onBack: () -> Unit) {
                     }
                 }
                 Text(item.nickname, color = Color.White, modifier = Modifier.align(Alignment.TopStart).padding(22.dp), fontWeight = FontWeight.Bold)
+                if (item.uid == uid) Text("👁 " + (viewCounts[item.id] ?: 0) + " baxış", color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(22.dp).clickable {
+                    db.collection("statuses").document(item.id).collection("status_views").get().addOnSuccessListener { snap ->
+                        viewers = snap.documents.map { it.getString("nickname").orEmpty().ifBlank { "İstifadəçi" } }
+                        showViewers = true
+                    }
+                })
                 Text("✕", color = Color.White, fontSize = 28.sp, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp).clickable { selectedStatus = null })
             }
         }
