@@ -3130,9 +3130,11 @@ private fun StatusStrip(onOpen: () -> Unit) {
 private fun StatusScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
-    val user = FirebaseAuth.getInstance().currentUser
-    val uid = user?.uid.orEmpty()
-    var nickname by remember(uid) { mutableStateOf(user?.displayName?.takeIf { it.isNotBlank() } ?: "İstifadəçi") }
+    val auth = remember { FirebaseAuth.getInstance() }
+    var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
+    val prefs = remember { context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE) }
+    var nickname by remember { mutableStateOf(prefs.getString("nickname", "")?.trim().orEmpty()) }
+    if (nickname.isBlank()) nickname = auth.currentUser?.displayName?.takeIf { it.isNotBlank() }.orEmpty()
     var statuses by remember { mutableStateOf<List<TexnoStatus>>(emptyList()) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var note by remember { mutableStateOf("") }
@@ -3146,10 +3148,19 @@ private fun StatusScreen(onBack: () -> Unit) {
     var showViewers by remember { mutableStateOf(false) }
     val colors = listOf("#1769FF", "#8E24AA", "#D84315", "#00897B", "#263238", "#C2185B")
 
+    DisposableEffect(auth) {
+        val authListener = FirebaseAuth.AuthStateListener { firebaseAuth -> uid = firebaseAuth.currentUser?.uid.orEmpty() }
+        auth.addAuthStateListener(authListener)
+        onDispose { auth.removeAuthStateListener(authListener) }
+    }
     DisposableEffect(uid) {
         val profileListener = if (uid.isNotBlank()) db.collection("group_presence").document(uid)
-            .addSnapshotListener { doc, _ -> nickname = doc?.getString("nickname")?.takeIf { it.isNotBlank() } ?: nickname } else null
-        val listener = db.collection("statuses").whereGreaterThan("expires_at", com.google.firebase.Timestamp.now()).addSnapshotListener { snap, error ->
+            .addSnapshotListener { doc, _ ->
+                val savedName = doc?.getString("nickname")?.takeIf { it.isNotBlank() }
+                if (!savedName.isNullOrBlank() && nickname.isBlank()) nickname = savedName
+            } else null
+        // Statuses are public to read; expired items are filtered locally as well.
+        val listener = db.collection("statuses").addSnapshotListener { snap, error ->
             if (error != null) note = "Statuslar yüklənmədi: " + error.localizedMessage
             else if (snap != null) statuses = snap.documents.mapNotNull { d ->
                 val expiry = d.getTimestamp("expires_at")?.toDate()?.time ?: 0L
@@ -3173,13 +3184,35 @@ private fun StatusScreen(onBack: () -> Unit) {
     }
 
     fun saveStatus(type: String, text: String = "", url: String = "", background: String = "") {
-        if (uid.isBlank()) { note = "Status paylaşmaq üçün hesaba daxil olun."; return }
-        val expiry = com.google.firebase.Timestamp(java.util.Date(System.currentTimeMillis() + 24L * 60L * 60L * 1000L))
-        db.collection("statuses").add(hashMapOf("uid" to uid, "nickname" to nickname.take(50), "type" to type,
-            "text" to text.take(500), "media_url" to url, "background" to background,
-            "created_at" to FieldValue.serverTimestamp(), "expires_at" to expiry))
-            .addOnSuccessListener { note = "Status paylaşıldı."; uploading = false; draft = ""; textDialog = false }
-            .addOnFailureListener { note = "Status paylaşılmadı: " + it.localizedMessage; uploading = false }
+        val cleanName = nickname.trim().take(50)
+        if (cleanName.length < 2) {
+            note = "Status paylaşmaq üçün istifadəçi adı qeyd edin."
+            uploading = false
+            return
+        }
+        prefs.edit().putString("nickname", cleanName).apply()
+        fun publish(userId: String) {
+            uid = userId
+            val expiry = com.google.firebase.Timestamp(java.util.Date(System.currentTimeMillis() + 24L * 60L * 60L * 1000L))
+            db.collection("statuses").add(hashMapOf("uid" to userId, "nickname" to cleanName, "type" to type,
+                "text" to text.take(500), "media_url" to url, "background" to background,
+                "created_at" to FieldValue.serverTimestamp(), "expires_at" to expiry))
+                .addOnSuccessListener { note = "Status paylaşıldı."; uploading = false; draft = ""; textDialog = false }
+                .addOnFailureListener { note = "Status paylaşılmadı: " + it.localizedMessage; uploading = false }
+        }
+        val current = auth.currentUser
+        if (current != null) publish(current.uid)
+        else {
+            uploading = true
+            note = "Status paylaşımı hazırlanır..."
+            auth.signInAnonymously()
+                .addOnSuccessListener { result ->
+                    val signedUser = result.user
+                    if (signedUser == null) { note = "Status paylaşmaq mümkün olmadı."; uploading = false }
+                    else publish(signedUser.uid)
+                }
+                .addOnFailureListener { note = "Status paylaşmaq mümkün olmadı: " + (it.localizedMessage ?: "Giriş xətası"); uploading = false }
+        }
     }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && !uploading) {
@@ -3216,8 +3249,16 @@ private fun StatusScreen(onBack: () -> Unit) {
             }
             Text("◉", color = Color(0xFF24D17E), fontSize = 25.sp)
         }
-        if (uid.isBlank()) Text("Status paylaşmaq üçün hesaba daxil olun.", color = Color.White, modifier = Modifier.padding(top = 18.dp))
-        else Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Status paylaşmaq üçün istifadəçi adı qeyd edin.", color = Color(0xFFFFD36A), fontSize = 13.sp)
+            OutlinedTextField(
+                value = nickname,
+                onValueChange = { nickname = it.take(50) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("İstifadəçi adı") },
+                placeholder = { Text("Adınızı yazın") }
+            )
             Text("STATUS PAYLAŞ", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { textDialog = true }, modifier = Modifier.weight(1f), enabled = !uploading) { Text("Aa Mətn") }
