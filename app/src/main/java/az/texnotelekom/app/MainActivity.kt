@@ -3133,8 +3133,10 @@ private fun StatusScreen(onBack: () -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
     val prefs = remember { context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE) }
-    var nickname by remember { mutableStateOf(prefs.getString("nickname", "")?.trim().orEmpty()) }
-    if (nickname.isBlank()) nickname = auth.currentUser?.displayName?.takeIf { it.isNotBlank() }.orEmpty()
+    var nickname by remember { mutableStateOf(
+        prefs.getString("nickname", "")?.trim()?.takeIf { it.isNotBlank() }
+            ?: auth.currentUser?.displayName?.takeIf { it.isNotBlank() }.orEmpty()
+    ) }
     var statuses by remember { mutableStateOf<List<TexnoStatus>>(emptyList()) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var note by remember { mutableStateOf("") }
@@ -3261,9 +3263,9 @@ private fun StatusScreen(onBack: () -> Unit) {
             )
             Text("STATUS PAYLAŞ", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { textDialog = true }, modifier = Modifier.weight(1f), enabled = !uploading) { Text("Aa Mətn") }
-                OutlinedButton(onClick = { imagePicker.launch("image/*") }, modifier = Modifier.weight(1f), enabled = !uploading) { Text("▧ Şəkil") }
-                OutlinedButton(onClick = { videoPicker.launch("video/*") }, modifier = Modifier.weight(1f), enabled = !uploading) { Text("▶ Video") }
+                Button(onClick = { textDialog = true }, modifier = Modifier.weight(1f), enabled = !uploading && nickname.trim().length >= 2) { Text("Aa Mətn") }
+                OutlinedButton(onClick = { imagePicker.launch("image/*") }, modifier = Modifier.weight(1f), enabled = !uploading && nickname.trim().length >= 2) { Text("▧ Şəkil") }
+                OutlinedButton(onClick = { videoPicker.launch("video/*") }, modifier = Modifier.weight(1f), enabled = !uploading && nickname.trim().length >= 2) { Text("▶ Video") }
             }
             if (uploading) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
