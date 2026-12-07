@@ -213,6 +213,56 @@ service cloud.firestore {
         && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
     }
 
+    match /statuses/{statusId} {
+      allow read: if request.auth != null
+        && resource.data.expires_at is timestamp
+        && resource.data.expires_at > request.time;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly([
+          "uid", "nickname", "type", "text", "media_url", "background", "created_at", "expires_at"
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() > 0
+        && request.resource.data.nickname.size() <= 50
+        && request.resource.data.type in ["text", "image", "video"]
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.media_url is string
+        && request.resource.data.media_url.size() <= 2048
+        && request.resource.data.background is string
+        && request.resource.data.created_at is timestamp
+        && request.resource.data.expires_at is timestamp
+        && request.resource.data.expires_at > request.time
+        && request.resource.data.expires_at <= request.time + duration.value(24, "h")
+        && ((request.resource.data.type == "text" && request.resource.data.text.size() > 0)
+          || (request.resource.data.type in ["image", "video"] && request.resource.data.media_url.size() > 0));
+      allow update: if false;
+      allow delete: if request.auth != null
+        && (resource.data.uid == request.auth.uid
+          || request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3"
+          || resource.data.expires_at <= request.time);
+
+      match /status_views/{viewerUid} {
+        allow read: if request.auth != null
+          && (get(/databases/$(database)/documents/statuses/$(statusId)).data.uid == request.auth.uid
+            || request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3");
+        allow create: if request.auth != null
+          && request.auth.uid == viewerUid
+          && get(/databases/$(database)/documents/statuses/$(statusId)).data.expires_at > request.time
+          && request.resource.data.keys().hasOnly(["uid", "nickname", "viewed_at"])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.nickname is string
+          && request.resource.data.nickname.size() <= 50
+          && request.resource.data.viewed_at is timestamp;
+        allow update: if request.auth != null && request.auth.uid == viewerUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nickname", "viewed_at"]);
+        allow delete: if request.auth != null
+          && (request.auth.uid == viewerUid
+            || request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3");
+      }
+    }
+
     match /phone_sales/{listingId} {
       allow read: if request.auth != null
         && (request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3"
