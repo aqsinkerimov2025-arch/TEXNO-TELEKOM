@@ -3080,7 +3080,7 @@ private fun StatusStrip(onOpen: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     var items by remember { mutableStateOf<List<TexnoStatus>>(emptyList()) }
     DisposableEffect(Unit) {
-        val listener = db.collection("statuses").addSnapshotListener { snap, error ->
+        val listener = db.collection("statuses").whereGreaterThan("expires_at", com.google.firebase.Timestamp.now()).addSnapshotListener { snap, error ->
             if (error == null && snap != null) {
                 val now = System.currentTimeMillis()
                 items = snap.documents.mapNotNull { d ->
@@ -3145,7 +3145,7 @@ private fun StatusScreen(onBack: () -> Unit) {
     DisposableEffect(uid) {
         val profileListener = if (uid.isNotBlank()) db.collection("group_presence").document(uid)
             .addSnapshotListener { doc, _ -> nickname = doc?.getString("nickname")?.takeIf { it.isNotBlank() } ?: nickname } else null
-        val listener = db.collection("statuses").addSnapshotListener { snap, error ->
+        val listener = db.collection("statuses").whereGreaterThan("expires_at", com.google.firebase.Timestamp.now()).addSnapshotListener { snap, error ->
             if (error != null) note = "Statuslar yüklənmədi: " + error.localizedMessage
             else if (snap != null) statuses = snap.documents.mapNotNull { d ->
                 val expiry = d.getTimestamp("expires_at")?.toDate()?.time ?: 0L
@@ -3740,7 +3740,7 @@ fun TexnoTelekomApp(
     BackHandler(enabled = adminOpen && !showGroupManagementAdmin) { adminOpen = false }
     BackHandler(enabled = showGroupManagementAdmin) { showGroupManagementAdmin = false }
     BackHandler(
-        enabled = !showGroupChat && !showPhoneSales && !showAdminMessagesHub && !showAdminReviewInbox && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
+        enabled = !showGroupChat && !showStatuses && !showPhoneSales && !showAdminMessagesHub && !showAdminReviewInbox && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
             !showFeedback && !showAbout && !showSecurity && !showSettings && !adminOpen && !showGroupManagementAdmin
     ) {
         when {
