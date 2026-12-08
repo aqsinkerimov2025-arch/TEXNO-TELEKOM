@@ -2591,7 +2591,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 trailing()
                             }
                         }
-
+                    }
                 }
             }
         }
