@@ -2591,11 +2591,6 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 trailing()
                             }
                         }
-                        ProfileMenuRow("▧", "Media (Şəkil, Video, Fayl)", Color(0xFF00CFFF),
-                            { Text("→", color = Color(0xFFB9C7FF), fontSize = 25.sp) }) {
-                            status = "Bu üzvün paylaşdığı media sayı: " + mediaCount
-                        }
-                        HorizontalDivider(color = Color(0x333F5DAB))
                         ProfileMenuRow("♧", "Bildirişlər", Color(0xFF9A55FF),
                             { Switch(checked = notificationsOn, onCheckedChange = {
                                 notificationsOn = it
