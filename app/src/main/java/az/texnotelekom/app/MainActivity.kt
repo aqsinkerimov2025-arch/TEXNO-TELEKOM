@@ -2591,20 +2591,6 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 trailing()
                             }
                         }
-                        ProfileMenuRow("♧", "Bildirişlər", Color(0xFF9A55FF),
-                            { Switch(checked = notificationsOn, onCheckedChange = {
-                                notificationsOn = it
-                                profilePrefs.edit().putBoolean("notify_" + member.first, it).apply()
-                            }) }) {
-                            notificationsOn = !notificationsOn
-                            profilePrefs.edit().putBoolean("notify_" + member.first, notificationsOn).apply()
-                        }
-                        HorizontalDivider(color = Color(0x333F5DAB))
-                        ProfileMenuRow("ⓘ", "Profil Məlumatı", Color(0xFF00AFFF),
-                            { Text("›", color = Color(0xFFB9C7FF), fontSize = 27.sp) }) {
-                            status = "İstifadəçi: " + member.second + " • " + if (adminProfile) "Admin" else "Qrup üzvü"
-                        }
-                        HorizontalDivider(color = Color(0x333F5DAB))
                         Row(Modifier.fillMaxWidth().height(58.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(Color(0x44FF1744))
@@ -2623,6 +2609,21 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 modifier = Modifier.weight(1f))
                             Text("›", color = Color(0xFFFF7890), fontSize = 27.sp)
                         }
+                        HorizontalDivider(color = Color(0x333F5DAB))
+                        ProfileMenuRow("♧", "Bildirişlər", Color(0xFF9A55FF),
+                            { Switch(checked = notificationsOn, onCheckedChange = {
+                                notificationsOn = it
+                                profilePrefs.edit().putBoolean("notify_" + member.first, it).apply()
+                            }) }) {
+                            notificationsOn = !notificationsOn
+                            profilePrefs.edit().putBoolean("notify_" + member.first, notificationsOn).apply()
+                        }
+                        HorizontalDivider(color = Color(0x333F5DAB))
+                        ProfileMenuRow("ⓘ", "Profil Məlumatı", Color(0xFF00AFFF),
+                            { Text("›", color = Color(0xFFB9C7FF), fontSize = 27.sp) }) {
+                            status = "İstifadəçi: " + member.second + " • " + if (adminProfile) "Admin" else "Qrup üzvü"
+                        }
+                        HorizontalDivider(color = Color(0x333F5DAB))
                         if (!selfProfile) {
                             HorizontalDivider(color = Color(0x333F5DAB))
                             ProfileMenuRow("⚠", "Şikayət Et", Color(0xFFFF35B7),
