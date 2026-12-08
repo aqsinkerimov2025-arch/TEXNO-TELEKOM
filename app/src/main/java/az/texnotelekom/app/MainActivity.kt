@@ -2422,9 +2422,9 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 val selfProfile = member.first == currentUid
                 val adminProfile = member.first == ADMIN_UID
                 val blocked = member.first in blockedGroupUids
-                val purple = Color(0xFF922BFF)
-                val cyan = Color(0xFF16B8FF)
-                val cardBg = Color(0xFF100D20)
+                val purple = Color(0xFF9B72FF)
+                val cyan = Color(0xFF58D9FF)
+                val cardBg = Color(0xAA17243F)
                 val profilePrefs = remember { context.getSharedPreferences("texno_group_profile", Context.MODE_PRIVATE) }
                 var notificationsOn by remember(member.first) { mutableStateOf(profilePrefs.getBoolean("notify_${member.first}", true)) }
                 var statusesOn by remember(member.first) { mutableStateOf(profilePrefs.getBoolean("statuses_${member.first}", true)) }
@@ -2446,7 +2446,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     status = "Profil keçidi müvəqqəti link kimi köçürüldü."
                 }
                 Column(Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF080016), Color(0xFF10052B), Color(0xFF02020A))))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF070B1B), Color(0xFF101C35), Color(0xFF080D1D))))
                     .statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -2460,8 +2460,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 .clickable { copyProfileLink() }.padding(horizontal = 14.dp, vertical = 3.dp))
                     }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF21004B), Color(0xFF080817), Color(0xFF12002D))))
-                        .border(1.dp, purple.copy(alpha = .8f), RoundedCornerShape(26.dp)).padding(10.dp),
+                        .background(Brush.linearGradient(listOf(Color(0xAA6245A8), Color(0xBB17243F), Color(0xAA123D5A))))
+                        .border(1.dp, Color(0x997EDBFF), RoundedCornerShape(26.dp)).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(76.dp).clip(CircleShape).background(Color.Black)
                             .border(3.dp, Brush.linearGradient(listOf(purple, cyan)), CircleShape), contentAlignment = Alignment.Center) {
@@ -2491,8 +2491,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         @Composable fun ProfileAction(label: String, glyph: String, tint: Color, action: () -> Unit) {
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                .background(Brush.verticalGradient(listOf(Color(0xFF1B1233), Color(0xFF090817))))
-                                .border(1.dp, tint.copy(alpha = .75f), RoundedCornerShape(16.dp))
+                                .background(Brush.verticalGradient(listOf(Color(0xAA283B5B), Color(0xAA111B32))))
+                                .border(1.dp, tint.copy(alpha = .65f), RoundedCornerShape(16.dp))
                                 .clickable(onClick = action).padding(vertical = 8.dp, horizontal = 2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(glyph, color = tint, fontSize = 23.sp)
@@ -2540,7 +2540,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         @Composable fun StatCard(title: String, value: String, glyph: String, tint: Color) {
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(17.dp)).background(cardBg)
-                                .border(1.dp, Color(0xFF302449), RoundedCornerShape(17.dp)).padding(8.dp),
+                                .border(1.dp, Color(0x6658D9FF), RoundedCornerShape(17.dp)).padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(glyph, color = tint, fontSize = 23.sp)
                                 Text(title, color = Color(0xFFC7B9E3), fontSize = 10.sp)
@@ -2552,7 +2552,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         StatCard("Son aktivlik", if (member.third) "İndi" else "Oflayn", "◷", cyan)
                     }
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cardBg)
-                        .border(1.dp, Color(0xFF39275A), RoundedCornerShape(20.dp)).padding(horizontal = 11.dp)) {
+                        .border(1.dp, Color(0x6658D9FF), RoundedCornerShape(20.dp)).padding(horizontal = 13.dp)) {
                         Row(Modifier.fillMaxWidth().clickable { status = "İstifadəçi: ${member.second}" }.padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Text("ⓘ", color = purple, fontSize = 25.sp)
@@ -2621,8 +2621,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         }
                     }
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF4B00C8), Color(0xFF10002E), Color(0xFF4B00C8))))
-                        .border(1.dp, purple, RoundedCornerShape(20.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF6846C8), Color(0xFF163A59), Color(0xFF6846C8))))
+                        .border(1.dp, Color(0xAA78DFFF), RoundedCornerShape(20.dp))
                         .clickable { selectedGroupMemberProfile = null }.padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         Text("↶   BAĞLA", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black)
