@@ -2608,10 +2608,21 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         }
                         if (!selfProfile) {
                             HorizontalDivider(color = Color(0x333F5DAB))
-                            ProfileMenuRow("⬡", if (blocked) "Blokdan çıxar" else "Blokla", Color(0xFF9A35FF),
-                                { Text("›", color = Color(0xFFB9C7FF), fontSize = 27.sp) }) {
-                                setGroupUserBlocked(member.first, !blocked)
-                                selectedGroupMemberProfile = null
+                            Row(Modifier.fillMaxWidth().height(58.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0x44FF1744))
+                                .border(1.dp, Color(0x99FF3158), RoundedCornerShape(14.dp))
+                                .clickable {
+                                    setGroupUserBlocked(member.first, !blocked)
+                                    selectedGroupMemberProfile = null
+                                }.padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("⛨", color = Color(0xFFFF4568), fontSize = 25.sp,
+                                    modifier = Modifier.width(48.dp))
+                                Text(if (blocked) "Blokdan çıxar" else "Blok et",
+                                    color = Color(0xFFFFDDE3), fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text("›", color = Color(0xFFFF7890), fontSize = 27.sp)
                             }
                             HorizontalDivider(color = Color(0x333F5DAB))
                             ProfileMenuRow("⚠", "Şikayət Et", Color(0xFFFF35B7),
@@ -2622,8 +2633,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     }
                     if (!selfProfile) {
                         Row(Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(20.dp))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF7A00FF), Color(0xFFB00065))))
-                            .border(1.dp, Color(0xFFFF4BCB), RoundedCornerShape(20.dp))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFFB00020), Color(0xFFFF1744))))
+                            .border(1.dp, Color(0xFFFF7187), RoundedCornerShape(20.dp))
                             .clickable {
                                 setGroupUserBlocked(member.first, !blocked)
                                 selectedGroupMemberProfile = null
