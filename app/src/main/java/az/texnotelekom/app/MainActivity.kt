@@ -2430,6 +2430,14 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 var statusesOn by remember(member.first) { mutableStateOf(profilePrefs.getBoolean("statuses_${member.first}", true)) }
                 var favoriteOn by remember(member.first, currentUid) { mutableStateOf(false) }
                 var favoriteLoading by remember(member.first, currentUid) { mutableStateOf(true) }
+                var followerCount by remember(member.first) { mutableStateOf(0) }
+                var followingCount by remember(member.first) { mutableStateOf(0) }
+                LaunchedEffect(member.first) {
+                    db.collection("group_follows").document(member.first).collection("following").get()
+                        .addOnSuccessListener { followingCount = it.size() }
+                    db.collectionGroup("following").whereEqualTo("followed_uid", member.first).get()
+                        .addOnSuccessListener { followerCount = it.size() }
+                }
                 LaunchedEffect(member.first, currentUid) {
                     if (currentUid.isNotBlank() && currentUid != member.first) {
                         db.collection("group_follows").document(currentUid)
@@ -2513,11 +2521,11 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 Text(label, color = Color(0xFFD8D5FF), fontSize = 12.sp)
                             }
                         }
-                        StatCell(memberMessages.size.toString(), "Mesajlar", "●")
+                        StatCell(followerCount.toString(), "İzləyicilər", "♟")
                         Box(Modifier.width(1.dp).height(62.dp).background(Color(0x665D70FF)))
                         StatCell(followingCount.toString(), "İzlədikləri", "♟")
                         Box(Modifier.width(1.dp).height(62.dp).background(Color(0x665D70FF)))
-                        StatCell(mediaCount.toString(), "Paylaşımlar", "★")
+                        StatCell(memberMessages.size.toString(), "Paylaşımlar", "★")
                     }
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                         .background(Brush.horizontalGradient(listOf(Color(0xFF26006C), Color(0xFF101A4B), Color(0xFF003B70))))
