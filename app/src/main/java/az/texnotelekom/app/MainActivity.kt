@@ -2459,11 +2459,16 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             modifier = Modifier.clip(CircleShape).background(Color(0xFF171225))
                                 .clickable { copyProfileLink() }.padding(horizontal = 14.dp, vertical = 3.dp))
                     }
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xAA6245A8), Color(0xBB17243F), Color(0xAA123D5A))))
-                        .border(1.dp, Color(0x997EDBFF), RoundedCornerShape(26.dp)).padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(76.dp).clip(CircleShape).background(Color.Black)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF25105C), Color(0xFF07152F), Color(0xFF063A63))))
+                        .border(1.5.dp, Brush.linearGradient(listOf(purple, cyan)), RoundedCornerShape(28.dp))
+                        .padding(horizontal = 16.dp, vertical = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("TEXNO", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                        Text("TELEKOM", color = cyan, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                        Text("Texnologiya  •  İnformasiya  •  Dəstək", color = Color(0xFFD8D8FF), fontSize = 11.sp)
+                        Box(Modifier.padding(top = 8.dp).size(116.dp).clip(CircleShape).background(Color.Black)
                             .border(3.dp, Brush.linearGradient(listOf(purple, cyan)), CircleShape), contentAlignment = Alignment.Center) {
                             val photo = groupMemberPhotos[member.first].orEmpty()
                             if (photo.isNotBlank()) AsyncImage(model = photo, contentDescription = "Profil şəkli",
@@ -2471,20 +2476,20 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             else Image(painter = painterResource(R.drawable.texno_telekom_program_logo),
                                 contentDescription = "TEXNO-TELEKOM", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
                             if (selfProfile) Text("📷", modifier = Modifier.align(Alignment.BottomEnd).clip(CircleShape)
-                                .background(purple).clickable(enabled = !profilePhotoUploading) { profilePhotoPicker.launch("image/*") }.padding(7.dp))
-                            Box(Modifier.align(Alignment.BottomEnd).offset(x = (-1).dp, y = (-1).dp).size(17.dp)
+                                .background(purple).clickable(enabled = !profilePhotoUploading) { profilePhotoPicker.launch("image/*") }.padding(8.dp))
+                            Box(Modifier.align(Alignment.BottomEnd).offset(x = (-2).dp, y = (-2).dp).size(18.dp)
                                 .clip(CircleShape).background(if (member.third) Color(0xFF00E68A) else Color.Gray)
                                 .border(2.dp, Color.Black, CircleShape))
                         }
-                        Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(member.second, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                            Text("✦  ${if (adminProfile) "Qrup Admini" else "Qrup Üzvü"}",
-                                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(purple.copy(alpha = .55f)).padding(horizontal = 12.dp, vertical = 6.dp))
-                            Text(if (member.third) "● Onlayn indi" else "● Oflayn",
-                                color = if (member.third) Color(0xFF00E68A) else Color.LightGray, fontSize = 13.sp)
-                            Text("“Texnologiya dünyası bir yerdə!” 🚀", color = Color(0xFFD8C8F5), fontSize = 11.sp)
-                        }
+                        Text(member.second, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                        Text(if (adminProfile) "♛  ADMİN  ✓" else "✦  İSTİFADƏÇİ",
+                            color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clip(RoundedCornerShape(22.dp))
+                                .background(Brush.horizontalGradient(listOf(Color(0xFF7B16E8), Color(0xFF243EDB))))
+                                .padding(horizontal = 18.dp, vertical = 7.dp))
+                        Text(if (member.third) "● Onlayn indi" else "● Oflayn",
+                            color = if (member.third) Color(0xFF00E68A) else Color.LightGray, fontSize = 13.sp)
+                        Text("@" + member.second, color = Color(0xFFB8A5FF), fontSize = 14.sp)
                     }
                     Text("—  TEXNO DƏSTƏK QRUPU  —", color = purple, fontSize = 13.sp, fontWeight = FontWeight.Black,
                         modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
@@ -2504,9 +2509,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             if (last != null) { reply = last; selectedGroupMemberProfile = null }
                             else status = "Bu istifadəçinin cavab veriləcək mesajı tapılmadı."
                         }
-                        ProfileAction("Zəng et", "☎", cyan) { status = "Bu üzv üçün telefon nömrəsi qeyd edilməyib." }
-                        ProfileAction("Video zəng", "▣", cyan) { status = "Video zəng üçün tətbiqdə zəng xidməti qoşulmayıb." }
-                        ProfileAction(when { favoriteLoading -> "Yoxlanır"; favoriteOn -> "İzlənir"; else -> "İzlə" }, if (favoriteOn) "★" else "♟", purple) {
+                                                                        ProfileAction(when { favoriteLoading -> "Yoxlanır"; favoriteOn -> "İzlənir"; else -> "İzlə" }, if (favoriteOn) "★" else "♟", purple) {
                             if (favoriteLoading) status = "İzləmə məlumatı yoxlanılır, bir az gözlə."
                             else if (currentUid.isBlank()) status = "İzləmək üçün əvvəlcə hesabla daxil ol."
                             else if (selfProfile) status = "Özünü izləmə siyahısına əlavə edə bilməzsən."
@@ -2548,7 +2551,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             }
                         }
                         StatCard("Mesaj sayı", memberMessages.size.toString(), "▰", cyan)
-                        StatCard("Qrupda qalır", "—", "▦", purple)
+                        StatCard("Media sayı", mediaCount.toString(), "▧", purple)
                         StatCard("Son aktivlik", if (member.third) "İndi" else "Oflayn", "◷", cyan)
                     }
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cardBg)
@@ -2557,8 +2560,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             verticalAlignment = Alignment.CenterVertically) {
                             Text("ⓘ", color = purple, fontSize = 25.sp)
                             Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                                Text("İstifadəçi haqqında", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Texnologiya həvəskarı", color = Color(0xFFB9ADC9), fontSize = 12.sp)
+                                Text("Profil məlumatı", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(if (adminProfile) "TEXNO-TELEKOM administratoru" else "TEXNO Dəstək Qrupu üzvü", color = Color(0xFFB9ADC9), fontSize = 12.sp)
                             }
                             Text("›", color = Color(0xFFB9A5E9), fontSize = 28.sp)
                         }
