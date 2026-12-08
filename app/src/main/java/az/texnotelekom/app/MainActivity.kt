@@ -2418,7 +2418,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         }
         selectedGroupMemberProfile?.let { member ->
             Dialog(onDismissRequest = { selectedGroupMemberProfile = null },
-                properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
                 val selfProfile = member.first == currentUid
                 val adminProfile = member.first == ADMIN_UID
                 val blocked = member.first in blockedGroupUids
