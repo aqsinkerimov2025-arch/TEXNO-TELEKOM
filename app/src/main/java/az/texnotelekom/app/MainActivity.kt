@@ -2610,13 +2610,9 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             Text("›", color = Color(0xFFFF7890), fontSize = 27.sp)
                         }
                         HorizontalDivider(color = Color(0x333F5DAB))
-                        ProfileMenuRow("♧", "Bildirişlər", Color(0xFF9A55FF),
-                            { Switch(checked = notificationsOn, onCheckedChange = {
-                                notificationsOn = it
-                                profilePrefs.edit().putBoolean("notify_" + member.first, it).apply()
-                            }) }) {
-                            notificationsOn = !notificationsOn
-                            profilePrefs.edit().putBoolean("notify_" + member.first, notificationsOn).apply()
+                        ProfileMenuRow("⛨", "Blokdan çıxart", Color(0xFF72D99A),
+                            { Text("›", color = Color(0xFFB9C7FF), fontSize = 27.sp) }) {
+                            showBlockedUsersDialog = true
                         }
                         HorizontalDivider(color = Color(0x333F5DAB))
                         ProfileMenuRow("ⓘ", "Profil Məlumatı", Color(0xFF00AFFF),
