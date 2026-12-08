@@ -2453,10 +2453,13 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     clipboard.setPrimaryClip(ClipData.newPlainText("TEXNO-TELEKOM", "texnotelekom://group/${member.first}"))
                     status = "Profil keçidi müvəqqəti link kimi köçürüldü."
                 }
-                Column(Modifier.fillMaxWidth().fillMaxHeight()
+                Column(Modifier.fillMaxSize()
                     .background(Brush.verticalGradient(listOf(Color(0xFF03051A), Color(0xFF080B2A), Color(0xFF02091B))))
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 11.dp, vertical = 12.dp),
+                    .padding(horizontal = 11.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("‹", color = Color.White, fontSize = 38.sp,
