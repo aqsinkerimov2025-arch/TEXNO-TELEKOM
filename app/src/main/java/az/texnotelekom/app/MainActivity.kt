@@ -2647,7 +2647,6 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
                     }
                 }
-                }
             }
         }
         if (showBlockedUsersDialog) {
