@@ -2630,7 +2630,6 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             Text(if (blocked) "⇥   Blokdan Çıxar" else "⊘   Blokla",
                                 color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
-                        }
                     }
                 }
                 }
