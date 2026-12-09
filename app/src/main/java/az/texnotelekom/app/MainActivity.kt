@@ -2591,6 +2591,24 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 trailing()
                             }
                         }
+                        Row(Modifier.fillMaxWidth().height(58.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0x44FF1744))
+                            .border(1.dp, Color(0x99FF3158), RoundedCornerShape(14.dp))
+                            .clickable {
+                                if (selfProfile) status = "Öz profilinizi bloklaya bilməzsiniz."
+                                else {
+                                    setGroupUserBlocked(member.first, !blocked)
+                                    selectedGroupMemberProfile = null
+                                }
+                            }.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("⛨", color = Color(0xFFFF4568), fontSize = 25.sp, modifier = Modifier.width(48.dp))
+                            Text(if (selfProfile) "Öz profiliniz" else if (blocked) "Blokdan çıxar" else "Blok et",
+                                color = Color(0xFFFFDDE3), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f))
+                            Text("›", color = Color(0xFFFF7890), fontSize = 27.sp)
+                        }
                     }
                 }
             }
