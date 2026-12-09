@@ -2455,10 +2455,10 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 }
                 Column(Modifier.fillMaxSize()
                     .background(Brush.verticalGradient(listOf(Color(0xFF03051A), Color(0xFF080B2A), Color(0xFF02091B))))
+                    .verticalScroll(rememberScrollState())
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .imePadding()
-                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 11.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
