@@ -3435,7 +3435,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
     fun saveProfile(user: com.google.firebase.auth.FirebaseUser, name: String) {
         val safeName = if (user.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3") "ADMİN" else name.trim().take(24)
         val prefs = context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE)
-        prefs.edit().putString("nickname", safeName).putString("nickname_${user.uid}", safeName).apply()
+        prefs.edit().putString("nickname", safeName).putString("nickname_${user.uid}", safeName).putBoolean("auth_gate_completed", true).apply()
         db.collection("group_presence").document(user.uid).set(
             mapOf("uid" to user.uid, "nickname" to safeName, "online" to false, "last_seen" to FieldValue.serverTimestamp(), "updated_at" to FieldValue.serverTimestamp()),
             SetOptions.merge()
@@ -3513,7 +3513,8 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
 
     val user = currentUser
     val admin = user?.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3"
-    if (user != null && !user.isAnonymous && (admin || !user.phoneNumber.isNullOrBlank())) {
+    val authGateCompleted = context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE).getBoolean("auth_gate_completed", false)
+    if (authGateCompleted && user != null && !user.isAnonymous && (admin || !user.phoneNumber.isNullOrBlank())) {
         onAuthenticated()
         return
     }
@@ -3566,7 +3567,9 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                             else message = result.exception?.localizedMessage ?: "Hesab bağlanmadı."
                         }
                     } else if (!registerMode && user?.phoneNumber.isNullOrBlank().not() && user?.email == email.trim()) {
-                        message = "Hesab artıq təsdiqlənib."
+                        context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE).edit().putBoolean("auth_gate_completed", true).apply()
+                        currentUser = user
+                        message = ""
                     } else {
                         busy = true
                         val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email.trim(), password)
