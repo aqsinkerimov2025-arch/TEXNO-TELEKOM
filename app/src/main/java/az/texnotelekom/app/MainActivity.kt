@@ -3442,6 +3442,18 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
         )
     }
 
+    fun finishPhoneAuthentication(user: com.google.firebase.auth.FirebaseUser) {
+        db.collection("users").document(user.uid).get().addOnSuccessListener { doc ->
+            val savedName = pendingName.ifBlank {
+                username.ifBlank { doc.getString("username").orEmpty().ifBlank { user.displayName.orEmpty().ifBlank { "İstifadəçi" } } }
+            }
+            saveProfile(user, savedName)
+            currentUser = auth.currentUser
+        }.addOnFailureListener {
+            message = "Hesab məlumatı yüklənmədi: ${it.localizedMessage}"
+        }
+    }
+
     fun startPhoneVerification() {
         val number = phone.trim()
         if (!number.startsWith("+") || number.length < 9) {
@@ -3463,11 +3475,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                         busy = false
                         if (result.isSuccessful) {
                             val signed = auth.currentUser
-                            if (signed != null) {
-                                val name = pendingName.ifBlank { username.ifBlank { signed.displayName ?: "İstifadəçi" } }
-                                saveProfile(signed, name)
-                            }
-                            currentUser = auth.currentUser
+                            if (signed != null) finishPhoneAuthentication(signed)
                             message = ""
                         } else message = result.exception?.localizedMessage ?: "Telefon təsdiqi alınmadı."
                     }
@@ -3497,11 +3505,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
             busy = false
             if (result.isSuccessful) {
                 val signed = auth.currentUser
-                if (signed != null) {
-                    val name = pendingName.ifBlank { username.ifBlank { signed.displayName ?: "İstifadəçi" } }
-                    saveProfile(signed, name)
-                }
-                currentUser = auth.currentUser
+                if (signed != null) finishPhoneAuthentication(signed)
                 message = ""
             } else message = result.exception?.localizedMessage ?: "SMS kodu yanlışdır və ya hesab başqa istifadəçiyə bağlıdır."
         }
@@ -3588,9 +3592,11 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                 enabled = !busy && !smsSent,
                 modifier = Modifier.fillMaxWidth().height(50.dp)
             ) { Text(if (busy) "GÖZLƏYİN..." else if (registerMode) "QEYDİYYATDAN KEÇ" else "DAXİL OL") }
-            if (user != null && user.phoneNumber.isNullOrBlank()) {
+            if (!registerMode || (user != null && user.phoneNumber.isNullOrBlank())) {
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { startPhoneVerification() }, enabled = !busy && !smsSent, modifier = Modifier.fillMaxWidth()) { Text("SMS KODU GÖNDƏR") }
+                Button(onClick = { startPhoneVerification() }, enabled = !busy && !smsSent, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (user == null) "TELEFONLA DAXİL OL — SMS KODU GÖNDƏR" else "SMS KODU GÖNDƏR")
+                }
             }
             if (smsSent) {
                 Button(onClick = { confirmSms() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("KODU TƏSDİQLƏ") }
