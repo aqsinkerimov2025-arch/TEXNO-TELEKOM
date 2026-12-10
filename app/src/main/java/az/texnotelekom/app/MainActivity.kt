@@ -3407,9 +3407,218 @@ private fun StatusScreen(onBack: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+
+@Composable
+private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val auth = remember { FirebaseAuth.getInstance() }
+    val db = remember { FirebaseFirestore.getInstance() }
+    var currentUser by remember { mutableStateOf(auth.currentUser) }
+    var registerMode by remember { mutableStateOf(false) }
+    var username by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var smsCode by remember { mutableStateOf("") }
+    var verificationId by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var smsSent by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var pendingName by remember { mutableStateOf("") }
+
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { currentUser = it.currentUser }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
+
+    fun saveProfile(user: com.google.firebase.auth.FirebaseUser, name: String) {
+        val safeName = if (user.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3") "ADMİN" else name.trim().take(24)
+        val prefs = context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE)
+        prefs.edit().putString("nickname", safeName).putString("nickname_${user.uid}", safeName).apply()
+        db.collection("users").document(user.uid).set(
+            mapOf("uid" to user.uid, "username" to safeName, "email" to (user.email ?: ""), "phone_number" to (user.phoneNumber ?: ""), "phone_verified" to (user.phoneNumber != null), "updated_at" to FieldValue.serverTimestamp()),
+            SetOptions.merge()
+        )
+    }
+
+    fun startPhoneVerification() {
+        val number = phone.trim()
+        if (!number.startsWith("+") || number.length < 9) {
+            message = "Telefon nömrəsini ölkə kodu ilə yazın. Məsələn: +994..."
+            return
+        }
+        val activity = context as? android.app.Activity
+        if (activity == null) { message = "SMS təsdiqi bu ekranda başlatıla bilmədi."; return }
+        busy = true
+        val options = com.google.firebase.auth.PhoneAuthOptions.newBuilder(auth)
+            .setPhoneNumber(number)
+            .setTimeout(60L, java.util.concurrent.TimeUnit.SECONDS)
+            .setActivity(activity)
+            .setCallbacks(object : com.google.firebase.auth.PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                override fun onVerificationCompleted(credential: com.google.firebase.auth.PhoneAuthCredential) {
+                    val user = auth.currentUser
+                    val task = if (user != null && user.phoneNumber == null) user.linkWithCredential(credential) else auth.signInWithCredential(credential)
+                    task.addOnCompleteListener { result ->
+                        busy = false
+                        if (result.isSuccessful) {
+                            val signed = auth.currentUser
+                            if (signed != null) {
+                                val name = pendingName.ifBlank { username.ifBlank { signed.displayName ?: "İstifadəçi" } }
+                                saveProfile(signed, name)
+                            }
+                            currentUser = auth.currentUser
+                            message = ""
+                        } else message = result.exception?.localizedMessage ?: "Telefon təsdiqi alınmadı."
+                    }
+                }
+                override fun onVerificationFailed(e: com.google.firebase.FirebaseException) {
+                    busy = false
+                    message = e.localizedMessage ?: "SMS göndərilmədi. Nömrəni yoxlayın."
+                }
+                override fun onCodeSent(id: String, token: com.google.firebase.auth.PhoneAuthProvider.ForceResendingToken) {
+                    verificationId = id
+                    smsSent = true
+                    busy = false
+                    message = "SMS kodu göndərildi."
+                }
+            }).build()
+        com.google.firebase.auth.PhoneAuthProvider.verifyPhoneNumber(options)
+    }
+
+    fun confirmSms() {
+        val id = verificationId
+        if (id == null || smsCode.trim().length < 6) { message = "SMS təsdiq kodunu daxil edin."; return }
+        busy = true
+        val credential = com.google.firebase.auth.PhoneAuthProvider.getCredential(id, smsCode.trim())
+        val user = auth.currentUser
+        val task = if (user != null && user.phoneNumber == null) user.linkWithCredential(credential) else auth.signInWithCredential(credential)
+        task.addOnCompleteListener { result ->
+            busy = false
+            if (result.isSuccessful) {
+                val signed = auth.currentUser
+                if (signed != null) {
+                    val name = pendingName.ifBlank { username.ifBlank { signed.displayName ?: "İstifadəçi" } }
+                    saveProfile(signed, name)
+                }
+                currentUser = auth.currentUser
+                message = ""
+            } else message = result.exception?.localizedMessage ?: "SMS kodu yanlışdır və ya hesab başqa istifadəçiyə bağlıdır."
+        }
+    }
+
+    val user = currentUser
+    val admin = user?.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3"
+    if (user != null && !user.isAnonymous && (admin || !user.phoneNumber.isNullOrBlank())) {
+        onAuthenticated()
+        return
+    }
+
+    Surface(Modifier.fillMaxSize(), color = Color(0xFF071426)) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            TexnoTelekomLogo(size = 104.dp)
+            Spacer(Modifier.height(14.dp))
+            Text("TEXNO-TELEKOM", color = Color(0xFFFFD36A), fontSize = 25.sp, fontWeight = FontWeight.Black)
+            Text(if (registerMode) "Yeni hesab yarat" else "Hesabınıza daxil olun", color = Color.White, fontSize = 17.sp)
+            Spacer(Modifier.height(20.dp))
+            if (registerMode) {
+                OutlinedTextField(username, { username = it }, label = { Text("İstifadəçi adı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+            OutlinedTextField(email, { email = it }, label = { Text("E-poçt") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+            OutlinedTextField(password, { password = it }, label = { Text("Şifrə") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(phone, { phone = it }, label = { Text("Telefon (+994...)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+            if (smsSent) OutlinedTextField(smsCode, { smsCode = it }, label = { Text("SMS təsdiq kodu") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    message = ""
+                    if (email.isBlank() || password.length < 6 || (registerMode && username.trim().length < 2)) {
+                        message = "E-poçtu, ən azı 6 simvolluq şifrəni və düzgün istifadəçi adını daxil edin."
+                    } else if (registerMode && user == null) {
+                        busy = true
+                        pendingName = username.trim()
+                        auth.createUserWithEmailAndPassword(email.trim(), password)
+                            .addOnCompleteListener { result ->
+                                busy = false
+                                if (result.isSuccessful) {
+                                    val signed = auth.currentUser
+                                    if (signed != null) {
+                                        signed.updateProfile(com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(username.trim()).build())
+                                        message = "Hesab yaradıldı. İndi telefonunuza SMS təsdiq kodu göndərin."
+                                    }
+                                } else message = result.exception?.localizedMessage ?: "Qeydiyyat alınmadı."
+                            }
+                    } else if (registerMode && user?.isAnonymous == true) {
+                        busy = true
+                        pendingName = username.trim()
+                        val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email.trim(), password)
+                        user.linkWithCredential(credential).addOnCompleteListener { result ->
+                            busy = false
+                            if (result.isSuccessful) message = "E-poçt hesabı bağlandı. Telefonu SMS ilə təsdiqləyin."
+                            else message = result.exception?.localizedMessage ?: "Hesab bağlanmadı."
+                        }
+                    } else if (!registerMode && user?.phoneNumber.isNullOrBlank().not() && user?.email == email.trim()) {
+                        message = "Hesab artıq təsdiqlənib."
+                    } else {
+                        busy = true
+                        val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email.trim(), password)
+                        val task = if (user?.isAnonymous == true) user.linkWithCredential(credential) else auth.signInWithEmailAndPassword(email.trim(), password)
+                        task.addOnCompleteListener { result ->
+                            busy = false
+                            if (result.isSuccessful) {
+                                val signed = auth.currentUser
+                                if (signed != null) {
+                                    pendingName = signed.displayName ?: ""
+                                    db.collection("users").document(signed.uid).get().addOnSuccessListener { doc ->
+                                        val oldName = doc.getString("username").orEmpty()
+                                        if (oldName.isNotBlank()) {
+                                            saveProfile(signed, oldName)
+                                            currentUser = auth.currentUser
+                                        } else message = "Giriş uğurludur. Telefon nömrəsini SMS ilə təsdiqləyin."
+                                    }
+                                }
+                            } else message = result.exception?.localizedMessage ?: "E-poçt və ya şifrə yanlışdır."
+                        }
+                    }
+                },
+                enabled = !busy && !smsSent,
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) { Text(if (busy) "GÖZLƏYİN..." else if (registerMode) "QEYDİYYATDAN KEÇ" else "DAXİL OL") }
+            if (user != null && user.phoneNumber.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { startPhoneVerification() }, enabled = !busy && !smsSent, modifier = Modifier.fillMaxWidth()) { Text("SMS KODU GÖNDƏR") }
+            }
+            if (smsSent) {
+                Button(onClick = { confirmSms() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("KODU TƏSDİQLƏ") }
+                TextButton(onClick = { smsSent = false; verificationId = null; startPhoneVerification() }) { Text("Kodu yenidən göndər") }
+            }
+            TextButton(onClick = { registerMode = !registerMode; smsSent = false; message = "" }) {
+                Text(if (registerMode) "Artıq hesabınız var? Daxil olun" else "Qeydiyyatdan keç", color = Color(0xFFFFD36A))
+            }
+            if (message.isNotBlank()) Text(message, color = Color(0xFFFFD36A), textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+
 @Composable
 fun TexnoTelekomApp(
+    onInstallUpdate: (String) -> Unit = {},
+    notificationTarget: Pair<String, String>? = null,
+    onNotificationTargetHandled: () -> Unit = {}
+) {
+    TexnoAuthGate {
+        TexnoTelekomMainApp(onInstallUpdate, notificationTarget, onNotificationTargetHandled)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TexnoTelekomMainApp(
     onInstallUpdate: (String) -> Unit = {},
     notificationTarget: Pair<String, String>? = null,
     onNotificationTargetHandled: () -> Unit = {}
