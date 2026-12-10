@@ -3436,16 +3436,16 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
         val safeName = if (user.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3") "ADMİN" else name.trim().take(24)
         val prefs = context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE)
         prefs.edit().putString("nickname", safeName).putString("nickname_${user.uid}", safeName).apply()
-        db.collection("users").document(user.uid).set(
-            mapOf("uid" to user.uid, "username" to safeName, "email" to (user.email ?: ""), "phone_number" to (user.phoneNumber ?: ""), "phone_verified" to (user.phoneNumber != null), "updated_at" to FieldValue.serverTimestamp()),
+        db.collection("group_presence").document(user.uid).set(
+            mapOf("uid" to user.uid, "nickname" to safeName, "online" to false, "last_seen" to FieldValue.serverTimestamp(), "updated_at" to FieldValue.serverTimestamp()),
             SetOptions.merge()
         )
     }
 
     fun finishPhoneAuthentication(user: com.google.firebase.auth.FirebaseUser) {
-        db.collection("users").document(user.uid).get().addOnSuccessListener { doc ->
+        db.collection("group_presence").document(user.uid).get().addOnSuccessListener { doc ->
             val savedName = pendingName.ifBlank {
-                username.ifBlank { doc.getString("username").orEmpty().ifBlank { user.displayName.orEmpty().ifBlank { "İstifadəçi" } } }
+                username.ifBlank { doc.getString("nickname").orEmpty().ifBlank { user.displayName.orEmpty().ifBlank { "İstifadəçi" } } }
             }
             saveProfile(user, savedName)
             currentUser = auth.currentUser
@@ -3577,7 +3577,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                                 val signed = auth.currentUser
                                 if (signed != null) {
                                     pendingName = signed.displayName ?: ""
-                                    db.collection("users").document(signed.uid).get().addOnSuccessListener { doc ->
+                                    db.collection("group_presence").document(signed.uid).get().addOnSuccessListener { doc ->
                                         val oldName = doc.getString("username").orEmpty()
                                         if (oldName.isNotBlank()) {
                                             saveProfile(signed, oldName)
