@@ -2517,6 +2517,22 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 color = Color(0xFFB8C5DE), fontSize = 12.sp)
                         }
                     }
+                    if (!selfProfile) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF281E35)).border(1.dp, Color(0x668B5268), RoundedCornerShape(16.dp))
+                                .clickable {
+                                    setGroupUserBlocked(member.first, !blocked)
+                                    selectedGroupMemberProfile = null
+                                }.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(if (blocked) "Blokdan çıxar" else "İstifadəçini blok et",
+                                color = Color(0xFFFFA8B8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f))
+                            Text("›", color = Color(0xFFFFA8B8), fontSize = 22.sp)
+                        }
+                    }
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                             .background(Color(0xFF17233F)).border(1.dp, Color(0x334F659B), RoundedCornerShape(20.dp))
@@ -2590,22 +2606,6 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                     favoriteLoading = false; status = "İzləmək alınmadı: " + it.localizedMessage
                                 }
                             }
-                        }
-                    }
-                    if (!selfProfile) {
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF281E35)).border(1.dp, Color(0x668B5268), RoundedCornerShape(16.dp))
-                                .clickable {
-                                    setGroupUserBlocked(member.first, !blocked)
-                                    selectedGroupMemberProfile = null
-                                }.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(if (blocked) "Blokdan çıxar" else "İstifadəçini blok et",
-                                color = Color(0xFFFFA8B8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f))
-                            Text("›", color = Color(0xFFFFA8B8), fontSize = 22.sp)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
