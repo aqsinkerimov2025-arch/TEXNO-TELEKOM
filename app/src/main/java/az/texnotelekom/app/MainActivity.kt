@@ -2517,22 +2517,6 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 color = Color(0xFFB8C5DE), fontSize = 12.sp)
                         }
                     }
-                    if (!selfProfile) {
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                .background(Color(0xFF281E35)).border(1.dp, Color(0x668B5268), RoundedCornerShape(16.dp))
-                                .clickable {
-                                    setGroupUserBlocked(member.first, !blocked)
-                                    selectedGroupMemberProfile = null
-                                }.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(if (blocked) "Blokdan çıxar" else "İstifadəçini blok et",
-                                color = Color(0xFFFFA8B8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f))
-                            Text("›", color = Color(0xFFFFA8B8), fontSize = 22.sp)
-                        }
-                    }
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                             .background(Color(0xFF17233F)).border(1.dp, Color(0x334F659B), RoundedCornerShape(20.dp))
@@ -2546,7 +2530,25 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                 Text(label, color = Color(0xFFAAB8D2), fontSize = 11.sp)
                             }
                         }
-                        ProfileStat(followerCount.toString(), "İzləyici")
+                        if (!selfProfile) {
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        setGroupUserBlocked(member.first, !blocked)
+                                        selectedGroupMemberProfile = null
+                                    }.padding(horizontal = 5.dp, vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(if (blocked) "✓" else "⊘", color = Color(0xFFFFA8B8),
+                                    fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                Text(if (blocked) "Blokdan\nçıxar" else "Blok et",
+                                    color = Color(0xFFFFA8B8), fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                            }
+                        } else {
+                            ProfileStat(followerCount.toString(), "İzləyici")
+                        }
                         Box(Modifier.width(1.dp).height(38.dp).background(Color(0x445D719D)))
                         ProfileStat(followingCount.toString(), "İzlədiyi")
                         Box(Modifier.width(1.dp).height(38.dp).background(Color(0x445D719D)))
