@@ -2422,12 +2422,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 val selfProfile = member.first == currentUid
                 val adminProfile = member.first == ADMIN_UID
                 val blocked = member.first in blockedGroupUids
-                val purple = Color(0xFF9B72FF)
-                val cyan = Color(0xFF58D9FF)
-                val cardBg = Color(0xAA17243F)
+                val accent = Color(0xFF7C5CFF)
                 val profilePrefs = remember { context.getSharedPreferences("texno_group_profile", Context.MODE_PRIVATE) }
-                var notificationsOn by remember(member.first) { mutableStateOf(profilePrefs.getBoolean("notify_${member.first}", true)) }
-                var statusesOn by remember(member.first) { mutableStateOf(profilePrefs.getBoolean("statuses_${member.first}", true)) }
                 var favoriteOn by remember(member.first, currentUid) { mutableStateOf(false) }
                 var favoriteLoading by remember(member.first, currentUid) { mutableStateOf(true) }
                 var followerCount by remember(member.first) { mutableStateOf(0) }
@@ -2447,119 +2443,131 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                     } else { favoriteOn = false; favoriteLoading = false }
                 }
                 val memberMessages = allGroupMessages.filter { it.uid == member.first }
-                val mediaCount = memberMessages.count { it.imageUrl.isNotBlank() || it.audioUrl.isNotBlank() || it.videoUrl.isNotBlank() }
                 fun copyProfileLink() {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("TEXNO-TELEKOM", "texnotelekom://group/${member.first}"))
-                    status = "Profil keçidi müvəqqəti link kimi köçürüldü."
+                    status = "Profil keçidi köçürüldü."
                 }
-                Column(Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF03051A), Color(0xFF080B2A), Color(0xFF02091B))))
-                    .verticalScroll(rememberScrollState())
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(horizontal = 11.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Column(
+                    Modifier.fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(Color(0xFF080D20), Color(0xFF101A35), Color(0xFF080D20))))
+                        .statusBarsPadding().navigationBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("‹", color = Color.White, fontSize = 38.sp,
-                            modifier = Modifier.size(48.dp).clip(CircleShape).background(Color(0xAA101333))
-                                .border(1.dp, Color(0x664C5CFF), CircleShape).clickable { selectedGroupMemberProfile = null },
+                        Text("‹", color = Color.White, fontSize = 34.sp,
+                            modifier = Modifier.size(44.dp).clip(CircleShape)
+                                .background(Color(0xFF1B2745)).clickable { selectedGroupMemberProfile = null },
                             textAlign = TextAlign.Center)
                         Spacer(Modifier.weight(1f))
-                        Text("⋮", color = Color.White, fontSize = 27.sp,
-                            modifier = Modifier.size(48.dp).clip(CircleShape).background(Color(0xAA101333))
-                                .border(1.dp, Color(0x664C5CFF), CircleShape).clickable { copyProfileLink() },
-                            textAlign = TextAlign.Center)
+                        Text("TEXNO-TELEKOM", color = Color(0xFFB9C7E8), fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("⋮", color = Color.White, fontSize = 25.sp,
+                            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF1B2745))
+                                .clickable { copyProfileLink() }, textAlign = TextAlign.Center)
                     }
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF17004C), Color(0xFF050B2C), Color(0xFF00365C))))
-                        .border(1.dp, Color(0x884D65FF), RoundedCornerShape(28.dp)).padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text("TEXNO", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                            Text("TELEKOM", color = Color(0xFF9A3CFF), fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                            Text("Texnologiya  •  İnformasiya  •  Dəstək", color = Color(0xFFD7D5FF), fontSize = 12.sp)
-                            Box(Modifier.padding(top = 12.dp).size(150.dp).clip(CircleShape)
-                                .background(Brush.radialGradient(listOf(Color(0xFF4810C9), Color(0xFF08052C), Color(0xFF03051A))))
-                                .border(3.dp, Brush.linearGradient(listOf(Color(0xFF8B20FF), Color(0xFF00CFFF))), CircleShape),
-                                contentAlignment = Alignment.Center) {
-                                val photo = groupMemberPhotos[member.first].orEmpty()
-                                if (photo.isNotBlank()) AsyncImage(model = photo, contentDescription = "Profil şəkli",
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF202D55), Color(0xFF17213D), Color(0xFF25204A))))
+                            .border(1.dp, Color(0x665F79C8), RoundedCornerShape(28.dp))
+                            .padding(horizontal = 20.dp, vertical = 26.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            Modifier.size(124.dp).clip(CircleShape)
+                                .background(Color(0xFF303D68))
+                                .border(3.dp, accent, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val photo = groupMemberPhotos[member.first].orEmpty()
+                            if (photo.isNotBlank()) {
+                                AsyncImage(model = photo, contentDescription = "Profil şəkli",
                                     modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                                else Image(painter = painterResource(R.drawable.texno_telekom_program_logo),
-                                    contentDescription = "TEXNO-TELEKOM", modifier = Modifier.fillMaxSize().padding(13.dp).clip(CircleShape),
+                            } else {
+                                Image(painter = painterResource(R.drawable.texno_telekom_program_logo),
+                                    contentDescription = "TEXNO-TELEKOM",
+                                    modifier = Modifier.fillMaxSize().padding(15.dp).clip(CircleShape),
                                     contentScale = ContentScale.Fit)
-                                if (selfProfile) Text("📷", modifier = Modifier.align(Alignment.BottomEnd).clip(CircleShape)
-                                    .background(Color(0xFF6900FF)).clickable(enabled = !profilePhotoUploading) {
-                                        profilePhotoPicker.launch("image/*")
-                                    }.padding(9.dp))
-                                Box(Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape)
-                                    .background(if (member.third) Color(0xFF00E68A) else Color.Gray)
-                                    .border(2.dp, Color.Black, CircleShape))
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text(member.second.uppercase(), color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                                if (adminProfile) Text("✓", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black,
-                                    modifier = Modifier.clip(CircleShape).background(Color(0xFF8B00FF)).padding(horizontal = 7.dp, vertical = 3.dp))
+                            if (selfProfile) {
+                                Text("📷", modifier = Modifier.align(Alignment.BottomEnd)
+                                    .clip(CircleShape).background(accent)
+                                    .clickable(enabled = !profilePhotoUploading) { profilePhotoPicker.launch("image/*") }
+                                    .padding(8.dp))
                             }
-                            Text(if (adminProfile) "👑 Admin" else "✦ İstifadəçi",
-                                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                                    .background(Brush.horizontalGradient(listOf(Color(0xFF7B00FF), Color(0xFF3B12B8))))
-                                    .padding(horizontal = 17.dp, vertical = 6.dp))
-                            Text("@" + member.second, color = Color(0xFF9A8CFF), fontSize = 17.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Text(member.second, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                            if (adminProfile) {
+                                Text("✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clip(CircleShape).background(Color(0xFF7254E8)).padding(5.dp))
+                            }
+                        }
+                        Text(if (adminProfile) "ADMİN" else "QRUP ÜZVÜ",
+                            color = if (adminProfile) Color(0xFFD9C9FF) else Color(0xFFB7C7E8),
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(8.dp).clip(CircleShape)
+                                .background(if (member.third) Color(0xFF38D996) else Color(0xFF8993A8)))
+                            Text(if (member.third) "Onlayn" else "Oflayn",
+                                color = Color(0xFFB8C5DE), fontSize = 12.sp)
                         }
                     }
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF5000C8), Color(0xFF10194D), Color(0xFF0074B8))))
-                        .border(1.5.dp, Color(0xFF5B6BFF), RoundedCornerShape(22.dp)).padding(vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        @Composable fun StatCell(value: String, label: String, glyph: String) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF17233F)).border(1.dp, Color(0x334F659B), RoundedCornerShape(20.dp))
+                            .padding(vertical = 17.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        @Composable fun ProfileStat(value: String, label: String) {
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(glyph, color = Color(0xFFB36BFF), fontSize = 26.sp)
-                                Text(value, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
-                                Text(label, color = Color(0xFFD8D5FF), fontSize = 12.sp)
+                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(value, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                Text(label, color = Color(0xFFAAB8D2), fontSize = 11.sp)
                             }
                         }
-                        StatCell(followerCount.toString(), "İzləyicilər", "♟")
-                        Box(Modifier.width(1.dp).height(62.dp).background(Color(0x665D70FF)))
-                        StatCell(followingCount.toString(), "İzlədikləri", "♟")
-                        Box(Modifier.width(1.dp).height(62.dp).background(Color(0x665D70FF)))
-                        StatCell(memberMessages.size.toString(), "Paylaşımlar", "★")
+                        ProfileStat(followerCount.toString(), "İzləyici")
+                        Box(Modifier.width(1.dp).height(38.dp).background(Color(0x445D719D)))
+                        ProfileStat(followingCount.toString(), "İzlədiyi")
+                        Box(Modifier.width(1.dp).height(38.dp).background(Color(0x445D719D)))
+                        ProfileStat(memberMessages.size.toString(), "Paylaşım")
                     }
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFF26006C), Color(0xFF101A4B), Color(0xFF003B70))))
-                        .border(1.dp, Color(0x885B62FF), RoundedCornerShape(22.dp)).padding(15.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("●", color = Color(0xFFB38BFF), fontSize = 25.sp)
-                            Text("  Haqqında", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
-                        Text(if (adminProfile) "TEXNO-TELEKOM Dəstək Qrupu\nTexnologiya dünyasına xoş gəlmisiniz 🚀"
-                            else "TEXNO-TELEKOM Dəstək Qrupu üzvü",
-                            color = Color(0xFFE4E3FF), fontSize = 14.sp)
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF17233F)).border(1.dp, Color(0x334F659B), RoundedCornerShape(20.dp))
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("HAQQINDA", color = Color(0xFF9FADCB), fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text(
+                            if (adminProfile) "TEXNO-TELEKOM Dəstək Qrupunun administratoru."
+                            else "TEXNO-TELEKOM Dəstək Qrupunun üzvü.",
+                            color = Color.White, fontSize = 14.sp
+                        )
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        @Composable fun MainProfileButton(label: String, glyph: String, highlighted: Boolean, action: () -> Unit) {
-                            Row(Modifier.weight(1f).height(58.dp).clip(RoundedCornerShape(20.dp))
-                                .background(if (highlighted) Brush.horizontalGradient(listOf(Color(0xFF7800FF), Color(0xFFB000FF)))
-                                    else Brush.horizontalGradient(listOf(Color(0xFF161D55), Color(0xFF25245D))))
-                                .border(1.dp, if (highlighted) Color(0xFFCE6BFF) else Color(0xFF5557B9), RoundedCornerShape(20.dp))
-                                .clickable(onClick = action).padding(horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                                Text(glyph, color = Color.White, fontSize = 23.sp)
-                                Text("  " + label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        @Composable fun ProfileAction(label: String, selected: Boolean, action: () -> Unit) {
+                            Box(
+                                Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(16.dp))
+                                    .background(if (selected) accent else Color(0xFF253354))
+                                    .border(1.dp, Color(0x665F79C8), RoundedCornerShape(16.dp))
+                                    .clickable(onClick = action),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        MainProfileButton("Mesaj Yaz", "●", true) {
+                        ProfileAction("Mesaj yaz", true) {
                             val last = messages.lastOrNull { it.uid == member.first }
                             if (last != null) { reply = last; selectedGroupMemberProfile = null }
                             else status = "Bu istifadəçinin cavab veriləcək mesajı tapılmadı."
                         }
-                        MainProfileButton(if (favoriteOn) "İzlənir" else "İzlə", "♟", false) {
+                        ProfileAction(if (favoriteOn) "İzlənir" else "İzlə", false) {
                             if (favoriteLoading) status = "İzləmə məlumatı yoxlanılır."
                             else if (currentUid.isBlank()) status = "İzləmək üçün əvvəlcə hesabla daxil ol."
                             else if (selfProfile) status = "Özünü izləyə bilməzsən."
@@ -2569,47 +2577,38 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                                     .collection("following").document(member.first)
                                 if (favoriteOn) followRef.delete().addOnSuccessListener {
                                     favoriteOn = false; favoriteLoading = false
-                                    status = member.second + " izləmə siyahından çıxarıldı."
-                                }.addOnFailureListener { favoriteLoading = false; status = "İzləmədən çıxarmaq alınmadı: " + it.localizedMessage }
-                                else followRef.set(mapOf("follower_uid" to currentUid, "followed_uid" to member.first,
-                                    "followed_nickname" to member.second, "created_at" to FieldValue.serverTimestamp()))
-                                    .addOnSuccessListener { favoriteOn = true; favoriteLoading = false
-                                        status = member.second + " izləmə siyahına əlavə edildi." }
-                                    .addOnFailureListener { favoriteLoading = false; status = "İzləmək alınmadı: " + it.localizedMessage }
+                                    status = member.second + " izləmə siyahısından çıxarıldı."
+                                }.addOnFailureListener {
+                                    favoriteLoading = false; status = "İzləmədən çıxarmaq alınmadı: " + it.localizedMessage
+                                } else followRef.set(mapOf(
+                                    "follower_uid" to currentUid, "followed_uid" to member.first,
+                                    "followed_nickname" to member.second, "created_at" to FieldValue.serverTimestamp()
+                                )).addOnSuccessListener {
+                                    favoriteOn = true; favoriteLoading = false
+                                    status = member.second + " izləmə siyahısına əlavə edildi."
+                                }.addOnFailureListener {
+                                    favoriteLoading = false; status = "İzləmək alınmadı: " + it.localizedMessage
+                                }
                             }
                         }
                     }
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-                        .background(Color(0xDD0C1640)).border(1.dp, Color(0x665A65FF), RoundedCornerShape(22.dp))
-                        .padding(horizontal = 14.dp)) {
-                        @Composable fun ProfileMenuRow(glyph: String, label: String, tint: Color, trailing: @Composable () -> Unit,
-                            action: () -> Unit) {
-                            Row(Modifier.fillMaxWidth().height(58.dp).clickable(onClick = action),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text(glyph, color = tint, fontSize = 25.sp, modifier = Modifier.width(48.dp))
-                                Text(label, color = Color(0xFFE9E8FF), fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                trailing()
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth().height(58.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0x44FF1744))
-                            .border(1.dp, Color(0x99FF3158), RoundedCornerShape(14.dp))
-                            .clickable {
-                                if (selfProfile) status = "Öz profilinizi bloklaya bilməzsiniz."
-                                else {
+                    if (!selfProfile) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFF281E35)).border(1.dp, Color(0x668B5268), RoundedCornerShape(16.dp))
+                                .clickable {
                                     setGroupUserBlocked(member.first, !blocked)
                                     selectedGroupMemberProfile = null
-                                }
-                            }.padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text("⛨", color = Color(0xFFFF4568), fontSize = 25.sp, modifier = Modifier.width(48.dp))
-                            Text(if (selfProfile) "Öz profiliniz" else if (blocked) "Blokdan çıxar" else "Blok et",
-                                color = Color(0xFFFFDDE3), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                }.padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(if (blocked) "Blokdan çıxar" else "İstifadəçini blok et",
+                                color = Color(0xFFFFA8B8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f))
-                            Text("›", color = Color(0xFFFF7890), fontSize = 27.sp)
+                            Text("›", color = Color(0xFFFFA8B8), fontSize = 22.sp)
                         }
                     }
+                    Spacer(Modifier.height(8.dp))
                 }
             }
         }
