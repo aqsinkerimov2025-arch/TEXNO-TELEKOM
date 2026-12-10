@@ -2192,7 +2192,10 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             val userId = doc.getString("uid") ?: doc.id
                             val name = doc.getString("nickname")?.trim().orEmpty()
                             if (name.isBlank()) null else Triple(userId, name, doc.getBoolean("online") ?: false)
-                        }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+                        }.groupBy { it.second.trim().lowercase(java.util.Locale.ROOT) }
+                            .values.mapNotNull { sameName ->
+                                sameName.maxByOrNull { if (it.third) 1 else 0 }
+                            }.sortedBy { it.second.lowercase() }
                     }
                 }
             onDispose {
@@ -2912,7 +2915,9 @@ private fun GroupManagementAdminPanel() {
                 val userId = doc.getString("uid").orEmpty()
                 val name = doc.getString("nickname").orEmpty().trim()
                 if (userId.isNotBlank() && name.isNotBlank() && userId != ADMIN_UID) userId to name else null
-            }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+            }.groupBy { it.second.trim().lowercase(java.util.Locale.ROOT) }
+                .values.mapNotNull { sameName -> sameName.firstOrNull() }
+                .sortedBy { it.second.lowercase() }
         }
         db.collection("group_settings").document("rules").get()
             .addOnSuccessListener { rules = it.getString("text") ?: "" }
