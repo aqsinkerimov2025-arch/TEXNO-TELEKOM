@@ -143,23 +143,6 @@ service cloud.firestore {
       allow list: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
       allow create, update, delete: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
     }
-    match /users/{userId} {
-      allow read: if request.auth != null
-        && (request.auth.uid == userId || request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3");
-      allow create, update: if request.auth != null
-        && request.auth.uid == userId
-        && request.resource.data.uid == userId
-        && request.resource.data.keys().hasOnly(["uid", "username", "email", "phone_number", "phone_verified", "updated_at"])
-        && request.resource.data.username is string
-        && request.resource.data.username.size() >= 2
-        && request.resource.data.username.size() <= 24
-        && request.resource.data.email is string
-        && request.resource.data.phone_number is string
-        && request.resource.data.phone_verified is bool
-        && request.resource.data.updated_at is timestamp;
-      allow delete: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
-    }
-
     // Group configuration and management collections.
     match /group_settings/{settingId} {
       allow read: if request.auth != null;
