@@ -3669,7 +3669,11 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                                                 if (oldName.isNotBlank()) {
                                                     saveProfile(signed, oldName)
                                                     currentUser = auth.currentUser
-                                                } else message = "Giriş uğurludur. Telefon nömrəsini SMS ilə təsdiqləyin."
+                                                } else {
+                                                    phoneLoginMode = true
+                                                    smsSent = false
+                                                    message = "Giriş uğurludur. Hesaba daxil olmaq üçün telefon nömrənizi SMS ilə təsdiqləyin."
+                                                }
                                             }
                                         }
                                     } else message = result.exception?.localizedMessage ?: "E-poçt və ya şifrə yanlışdır."
