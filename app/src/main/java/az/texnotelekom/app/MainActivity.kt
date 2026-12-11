@@ -3515,7 +3515,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
     val user = currentUser
     val admin = user?.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3"
     val authGateCompleted = context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE).getBoolean("auth_gate_completed", false)
-    if (authGateCompleted && user != null && !user.isAnonymous && (admin || !user.phoneNumber.isNullOrBlank())) {
+    if (authGateCompleted && user != null && !user.isAnonymous) {
         onAuthenticated()
         return
     }
@@ -3545,7 +3545,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                 }
                 Text("TEXNO-TELEKOM", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
                 Text(
-                    if (registerMode) "Yeni hesab yaradın" else if (phoneLoginMode) "Telefon nömrəsi ilə daxil olun" else "Hesabınıza daxil olun",
+                    if (registerMode) "Yeni hesab yaradın" else "Hesabınıza daxil olun",
                     color = Color(0xFFB9C5D6), fontSize = 16.sp
                 )
                 Spacer(Modifier.height(8.dp))
@@ -3584,21 +3584,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                 }
 
                 if (registerMode) AuthField(username, { username = it }, "İstifadəçi adı")
-                if (phoneLoginMode) {
-                    AuthField(phone, { phone = it }, "Telefon nömrəsi (+994...)", KeyboardType.Phone)
-                    if (smsSent) AuthField(smsCode, { smsCode = it }, "SMS təsdiq kodu", KeyboardType.Number)
-                    Button(
-                        onClick = { if (smsSent) confirmSms() else startPhoneVerification() },
-                        enabled = !busy,
-                        modifier = Modifier.fillMaxWidth().height(58.dp),
-                        shape = RoundedCornerShape(17.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2864E8))
-                    ) { Text(if (busy) "GÖZLƏYİN..." else if (smsSent) "KODU TƏSDİQLƏ" else "SMS KODU GÖNDƏR", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-                    TextButton(onClick = { phoneLoginMode = false; smsSent = false; message = "" }) {
-                        Text("E-poçt ilə daxil ol", color = Color(0xFF78B5FF), fontSize = 15.sp)
-                    }
-                } else {
-                    AuthField(email, { email = it }, "E-poçt ünvanı", KeyboardType.Email)
+                AuthField(email, { email = it }, "Gmail / E-poçt ünvanı", KeyboardType.Email)
                     AuthField(password, { password = it }, "Şifrə", passwordField = true)
                     if (!registerMode) {
                         TextButton(
@@ -3619,10 +3605,6 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                             modifier = Modifier.align(Alignment.End)
                         ) { Text("Şifrəni unutdum", color = Color(0xFF78B5FF)) }
                     }
-                    if (registerMode) {
-                        AuthField(phone, { phone = it }, "Telefon nömrəsi (+994...)", KeyboardType.Phone)
-                        if (smsSent) AuthField(smsCode, { smsCode = it }, "SMS təsdiq kodu", KeyboardType.Number)
-                    }
                     Button(
                         onClick = {
                             message = ""
@@ -3637,7 +3619,9 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                                         val signed = auth.currentUser
                                         if (signed != null) {
                                             signed.updateProfile(com.google.firebase.auth.UserProfileChangeRequest.Builder().setDisplayName(username.trim()).build())
-                                            message = "Hesab yaradıldı. İndi telefonunuza SMS təsdiq kodu göndərin."
+                                            saveProfile(signed, username.trim())
+                                            currentUser = auth.currentUser
+                                            message = ""
                                         }
                                     } else message = result.exception?.localizedMessage ?: "Qeydiyyat alınmadı."
                                 }
@@ -3647,13 +3631,16 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                                 val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email.trim(), password)
                                 user.linkWithCredential(credential).addOnCompleteListener { result ->
                                     busy = false
-                                    if (result.isSuccessful) message = "E-poçt hesabı bağlandı. Telefonu SMS ilə təsdiqləyin."
+                                    if (result.isSuccessful) {
+                                        val signed = auth.currentUser
+                                        if (signed != null) {
+                                            saveProfile(signed, username.trim())
+                                            currentUser = signed
+                                            message = ""
+                                        }
+                                    }
                                     else message = result.exception?.localizedMessage ?: "Hesab bağlanmadı."
                                 }
-                            } else if (!registerMode && user?.phoneNumber.isNullOrBlank().not() && user?.email == email.trim()) {
-                                context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE).edit().putBoolean("auth_gate_completed", true).apply()
-                                currentUser = user
-                                message = ""
                             } else {
                                 busy = true
                                 val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email.trim(), password)
@@ -3663,49 +3650,38 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                                     if (result.isSuccessful) {
                                         val signed = auth.currentUser
                                         if (signed != null) {
-                                            pendingName = signed.displayName ?: ""
                                             db.collection("group_presence").document(signed.uid).get().addOnSuccessListener { doc ->
                                                 val oldName = doc.getString("username").orEmpty()
-                                                if (oldName.isNotBlank()) {
-                                                    saveProfile(signed, oldName)
-                                                    currentUser = auth.currentUser
-                                                } else {
-                                                    phoneLoginMode = true
-                                                    smsSent = false
-                                                    message = "Giriş uğurludur. Hesaba daxil olmaq üçün telefon nömrənizi SMS ilə təsdiqləyin."
-                                                }
+                                                    .ifBlank { doc.getString("nickname").orEmpty() }
+                                                    .ifBlank { signed.displayName.orEmpty() }
+                                                    .ifBlank { if (signed.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3") "ADMİN" else "İstifadəçi" }
+                                                saveProfile(signed, oldName)
+                                                currentUser = auth.currentUser
+                                                message = ""
+                                            }.addOnFailureListener {
+                                                val fallbackName = signed.displayName.orEmpty().ifBlank { if (signed.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3") "ADMİN" else "İstifadəçi" }
+                                                saveProfile(signed, fallbackName)
+                                                currentUser = auth.currentUser
+                                                message = ""
                                             }
                                         }
                                     } else message = result.exception?.localizedMessage ?: "E-poçt və ya şifrə yanlışdır."
                                 }
                             }
                         },
-                        enabled = !busy && !smsSent,
+                        enabled = !busy,
                         modifier = Modifier.fillMaxWidth().height(58.dp),
                         shape = RoundedCornerShape(17.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2864E8))
                     ) { Text(if (busy) "GÖZLƏYİN..." else if (registerMode) "QEYDİYYATDAN KEÇ" else "DAXİL OL", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
-                    if (registerMode) {
-                        Button(
-                            onClick = { if (smsSent) confirmSms() else startPhoneVerification() },
-                            enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34445D))
-                        ) { Text(if (smsSent) "SMS KODUNU TƏSDİQLƏ" else "TELEFONU SMS İLƏ TƏSDİQLƏ") }
-                    }
-                    if (!registerMode) {
-                        TextButton(onClick = { phoneLoginMode = true; smsSent = false; message = "" }) {
-                            Text("Telefon nömrəsi ilə daxil ol", color = Color(0xFF78B5FF), fontSize = 15.sp)
-                        }
-                    }
+
                 }
                 if (message.isNotBlank()) {
                     Text(message, color = Color(0xFFFFD36A), textAlign = TextAlign.Center, fontSize = 13.sp)
                 }
                 Spacer(Modifier.height(6.dp))
                 HorizontalDivider(color = Color(0xFF39485B))
-                TextButton(onClick = { registerMode = !registerMode; phoneLoginMode = false; smsSent = false; message = "" }) {
+                TextButton(onClick = { registerMode = !registerMode; message = "" }) {
                     Text(
                         if (registerMode) "Artıq hesabınız var? Daxil olun" else "Hesabınız yoxdur? Qeydiyyatdan keç",
                         color = Color.White, fontSize = 15.sp
