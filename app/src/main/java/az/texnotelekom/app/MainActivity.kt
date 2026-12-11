@@ -3675,7 +3675,6 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2864E8))
                     ) { Text(if (busy) "GÖZLƏYİN..." else if (registerMode) "QEYDİYYATDAN KEÇ" else "DAXİL OL", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
 
-                }
                 if (message.isNotBlank()) {
                     Text(message, color = Color(0xFFFFD36A), textAlign = TextAlign.Center, fontSize = 13.sp)
                 }
