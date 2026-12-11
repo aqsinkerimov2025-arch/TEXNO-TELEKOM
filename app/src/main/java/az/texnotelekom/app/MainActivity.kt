@@ -3650,19 +3650,16 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                                     if (result.isSuccessful) {
                                         val signed = auth.currentUser
                                         if (signed != null) {
+                                            val fallbackName = signed.displayName.orEmpty()
+                                                .ifBlank { if (signed.uid == "FflCErahav8NIb8ZXsvHIyrxZYZH3") "ADMİN" else "İstifadəçi" }
+                                            saveProfile(signed, fallbackName)
+                                            currentUser = signed
+                                            message = ""
                                             db.collection("group_presence").document(signed.uid).get().addOnSuccessListener { doc ->
-                                                val oldName = doc.getString("username").orEmpty()
+                                                val savedName = doc.getString("username").orEmpty()
                                                     .ifBlank { doc.getString("nickname").orEmpty() }
-                                                    .ifBlank { signed.displayName.orEmpty() }
-                                                    .ifBlank { if (signed.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3") "ADMİN" else "İstifadəçi" }
-                                                saveProfile(signed, oldName)
-                                                currentUser = auth.currentUser
-                                                message = ""
-                                            }.addOnFailureListener {
-                                                val fallbackName = signed.displayName.orEmpty().ifBlank { if (signed.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3") "ADMİN" else "İstifadəçi" }
-                                                saveProfile(signed, fallbackName)
-                                                currentUser = auth.currentUser
-                                                message = ""
+                                                    .ifBlank { fallbackName }
+                                                saveProfile(signed, savedName)
                                             }
                                         }
                                     } else message = result.exception?.localizedMessage ?: "E-poçt və ya şifrə yanlışdır."
