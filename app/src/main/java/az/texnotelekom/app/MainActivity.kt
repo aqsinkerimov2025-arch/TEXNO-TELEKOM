@@ -3651,7 +3651,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                                         val signed = auth.currentUser
                                         if (signed != null) {
                                             val fallbackName = signed.displayName.orEmpty()
-                                                .ifBlank { if (signed.uid == "FflCErahav8NIb8ZXsvHIyrxZYZH3") "ADMİN" else "İstifadəçi" }
+                                                .ifBlank { if (signed.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3") "ADMİN" else "İstifadəçi" }
                                             saveProfile(signed, fallbackName)
                                             currentUser = signed
                                             message = ""
