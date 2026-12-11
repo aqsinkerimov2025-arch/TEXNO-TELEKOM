@@ -3681,6 +3681,15 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
                         shape = RoundedCornerShape(17.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2864E8))
                     ) { Text(if (busy) "GÖZLƏYİN..." else if (registerMode) "QEYDİYYATDAN KEÇ" else "DAXİL OL", fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+                    if (registerMode) {
+                        Button(
+                            onClick = { if (smsSent) confirmSms() else startPhoneVerification() },
+                            enabled = !busy,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34445D))
+                        ) { Text(if (smsSent) "SMS KODUNU TƏSDİQLƏ" else "TELEFONU SMS İLƏ TƏSDİQLƏ") }
+                    }
                     if (!registerMode) {
                         TextButton(onClick = { phoneLoginMode = true; smsSent = false; message = "" }) {
                             Text("Telefon nömrəsi ilə daxil ol", color = Color(0xFF78B5FF), fontSize = 15.sp)
