@@ -3535,6 +3535,29 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
             }
             OutlinedTextField(email, { email = it }, label = { Text("E-poçt") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
             OutlinedTextField(password, { password = it }, label = { Text("Şifrə") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            if (!registerMode) {
+                TextButton(
+                    onClick = {
+                        val resetEmail = email.trim()
+                        if (resetEmail.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(resetEmail).matches()) {
+                            message = "Şifrəni yeniləmək üçün əvvəlcə e-poçt ünvanınızı düzgün daxil edin."
+                        } else {
+                            busy = true
+                            auth.sendPasswordResetEmail(resetEmail)
+                                .addOnCompleteListener { result ->
+                                    busy = false
+                                    message = if (result.isSuccessful) {
+                                        "Şifrə yeniləmə linki e-poçt ünvanınıza göndərildi. Gələnlər və spam qovluğunu yoxlayın."
+                                    } else {
+                                        result.exception?.localizedMessage ?: "Şifrə yeniləmə məktubu göndərilmədi."
+                                    }
+                                }
+                        }
+                    },
+                    enabled = !busy && !smsSent,
+                    modifier = Modifier.align(Alignment.End)
+                ) { Text("Şifrəni unutdum", color = Color(0xFFFFD36A)) }
+            }
             OutlinedTextField(phone, { phone = it }, label = { Text("Telefon (+994...)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
             if (smsSent) OutlinedTextField(smsCode, { smsCode = it }, label = { Text("SMS təsdiq kodu") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             Spacer(Modifier.height(12.dp))
