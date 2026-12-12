@@ -6098,7 +6098,7 @@ private fun TexnoTelekomMainApp(
                                 }
                             }
                         }
-                            Card(modifier = Modifier.fillMaxWidth().clickable { showGroupChat = true }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
+                            Card(modifier = Modifier.fillMaxWidth().clickable { showGroupChat = false; android.widget.Toast.makeText(context, "TEXNO Dəstək Qrupuna giriş müvəqqəti olaraq bağlanıb.", android.widget.Toast.LENGTH_LONG).show() }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
                                 Text("👥  Qrup rəhbərliyi", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
                             }
                             if (loggedIn) {
@@ -6365,7 +6365,7 @@ private fun TexnoTelekomMainApp(
                                             showAdminMessagesHub = true
                                         }
                                         "updates" -> { showAppUpdates = true; showGroupChat = false; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
-                                        "group" -> { showGroupChat = true; showAppUpdates = false; showSettings = false }
+                                        "group" -> { showGroupChat = false; showAppUpdates = false; showSettings = false; android.widget.Toast.makeText(context, "TEXNO Dəstək Qrupuna giriş müvəqqəti olaraq bağlanıb.", android.widget.Toast.LENGTH_LONG).show() }
                                         "search" -> { searchOpen = true; showSettings = false; showGroupChat = false }
                                         "settings" -> { showSettings = true; settingsSelected = null; showGroupChat = false }
                                     }
