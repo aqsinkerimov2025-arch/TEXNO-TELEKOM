@@ -3414,6 +3414,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
     var currentUser by remember { mutableStateOf(auth.currentUser) }
+    var authenticatedThisLaunch by remember { mutableStateOf(false) }
     var registerMode by remember { mutableStateOf(false) }
     var phoneLoginMode by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
@@ -3434,6 +3435,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
     }
 
     fun saveProfile(user: com.google.firebase.auth.FirebaseUser, name: String) {
+        authenticatedThisLaunch = true
         val safeName = if (user.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3") "ADMİN" else name.trim().take(24)
         val prefs = context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE)
         prefs.edit().putString("nickname", safeName).putString("nickname_${user.uid}", safeName).putBoolean("auth_gate_completed", true).apply()
@@ -3514,8 +3516,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
 
     val user = currentUser
     val admin = user?.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3"
-    val authGateCompleted = context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE).getBoolean("auth_gate_completed", false)
-    if (authGateCompleted && user != null && !user.isAnonymous) {
+    if (authenticatedThisLaunch && user != null && !user.isAnonymous) {
         onAuthenticated()
         return
     }
