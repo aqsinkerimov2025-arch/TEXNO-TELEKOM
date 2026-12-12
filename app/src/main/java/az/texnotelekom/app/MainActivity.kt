@@ -1053,6 +1053,18 @@ private data class ProgramReview(
 @Composable
 private fun ProgramReviewsSection(programId: String, programName: String) {
     val db = remember { FirebaseFirestore.getInstance() }
+    var sectionNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    DisposableEffect(db) {
+        val registration = db.collection("app_settings").document("section_names")
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    @Suppress("UNCHECKED_CAST")
+                    sectionNames = (snapshot.get("names") as? Map<String, String>) ?: emptyMap()
+                }
+            }
+        onDispose { registration.remove() }
+    }
+    fun sectionName(key: String, defaultName: String): String = sectionNames[key]?.takeIf { it.isNotBlank() } ?: defaultName
     val user = FirebaseAuth.getInstance().currentUser
     var reviews by remember(programId) { mutableStateOf<List<ProgramReview>>(emptyList()) }
     var draft by remember(programId) { mutableStateOf("") }
@@ -3603,6 +3615,70 @@ fun TexnoTelekomApp(
     }
 }
 
+private val editableSectionNames = listOf(
+    "tab_home" to "Əsas",
+    "tab_categories" to "Kateqoriya",
+    "tab_favorites" to "Favorilər",
+    "tab_profile" to "Profil",
+    "home_info" to "TEXNO-MƏLUMAT",
+    "home_programs" to "PROQRAMLAR",
+    "home_games" to "OYUNLAR",
+    "home_contact" to "Adminlə əlaqə",
+    "home_support" to "TEXNO DƏSTƏK QRUPU",
+    "profile_updates" to "Yeniliklər",
+    "profile_security" to "Təhlükəsizlik Məlumatı",
+    "profile_feedback" to "Təklif Qutusu",
+    "profile_about" to "Tətbiq Haqqında",
+    "profile_update_app" to "Tətbiq yenilə",
+    "profile_settings" to "Ayarlar",
+    "profile_downloads" to "Yükləmə",
+    "profile_favorites" to "Sevimli",
+    "profile_notifications" to "Bildiriş",
+    "home_notifications" to "Bildirişlər",
+    "home_messages" to "Mesajlar",
+    "home_search" to "Axtarış",
+    "home_settings" to "Parametrlər"
+)
+
+@Composable
+private fun SectionNamesAdminPanel(
+    db: FirebaseFirestore,
+    currentNames: Map<String, String>,
+    onBack: () -> Unit
+) {
+    var drafts by remember(currentNames) { mutableStateOf(editableSectionNames.associate { it.first to (currentNames[it.first] ?: it.second) }) }
+    var saving by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Bütün bölmələrin və Profil menyularının adlarını buradan dəyişə bilərsiniz.", color = Color(0xFFCBD6EB), fontSize = 13.sp)
+        editableSectionNames.forEach { (key, defaultName) ->
+            OutlinedTextField(
+                value = drafts[key].orEmpty(),
+                onValueChange = { drafts = drafts.toMutableMap().apply { put(key, it) } },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(defaultName) },
+                singleLine = true
+            )
+        }
+        Button(
+            onClick = {
+                if (saving) return@Button
+                saving = true
+                val values = drafts.filterValues { it.isNotBlank() }
+                db.collection("app_settings").document("section_names").set(
+                    mapOf("names" to values, "updated_at" to FieldValue.serverTimestamp()),
+                    SetOptions.merge()
+                ).addOnSuccessListener { saving = false; status = "Bölmə adları bütün istifadəçilər üçün yadda saxlanıldı." }
+                    .addOnFailureListener { saving = false; status = "Yadda saxlamaq alınmadı: ${it.localizedMessage}" }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !saving
+        ) { Text(if (saving) "YADDA SAXLANILIR..." else "BÜTÜN ADLARI YADDA SAXLA") }
+        if (status.isNotBlank()) Text(status, color = Color(0xFFFFD36A), fontSize = 13.sp)
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) { Text("GERİ") }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TexnoTelekomMainApp(
@@ -5993,7 +6069,8 @@ private fun TexnoTelekomMainApp(
                             Triple("📱", "Proqram əlavə et", "program"),
                             Triple("🎮", "Oyun əlavə et", "game"),
                             Triple("📰", "Texno məlumat paylaş", "info"),
-                            Triple("✉️", "Bütün istifadəçilərə məktub", "broadcast")
+                            Triple("✉️", "Bütün istifadəçilərə məktub", "broadcast"),
+                            Triple("✏️", "Bölmələrin adını dəyiş", "section_names")
                         ).forEach { item ->
                             Card(
                                 modifier = Modifier.fillMaxWidth().clickable {
@@ -6049,6 +6126,7 @@ private fun TexnoTelekomMainApp(
                             cursorColor = Color(0xFFFFD36A)
                         )
                         when (adminEntry) {
+                            "section_names" -> { SectionNamesAdminPanel(db, sectionNames) { adminEntry = null } }
                             "moderation" -> {
                                 ModerationAdminPanel()
                             }
@@ -6196,19 +6274,19 @@ private fun TexnoTelekomMainApp(
                             Column(Modifier.weight(1f).clickable { selectedBottomTab = 1; showPrograms = true; showGames = false }, horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("⬇️", fontSize = 27.sp)
                                 Text("0", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("Yükləmə", color = Color(0xFFCBD6EB), fontSize = 14.sp)
+                                Text(sectionName("profile_downloads", "Yükləmə"), color = Color(0xFFCBD6EB), fontSize = 14.sp)
                             }
                             Box(Modifier.width(1.dp).height(78.dp).background(Color(0xFF26334D)))
                             Column(Modifier.weight(1f).clickable { selectedBottomTab = 2 }, horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("⭐", fontSize = 27.sp)
                                 Text(favoriteIds.count { id -> programs.any { it.id == id } || games.any { it.id == id } }.toString(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("Sevimli", color = Color(0xFFCBD6EB), fontSize = 14.sp)
+                                Text(sectionName("profile_favorites", "Sevimli"), color = Color(0xFFCBD6EB), fontSize = 14.sp)
                             }
                             Box(Modifier.width(1.dp).height(78.dp).background(Color(0xFF26334D)))
                             Column(Modifier.weight(1f).clickable { noticeFilter = "all"; showPhoneInfo = true }, horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("🗓️", fontSize = 27.sp)
                                 Text(programs.count { it.isActive }.toString(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("Bildiriş", color = Color(0xFFCBD6EB), fontSize = 14.sp)
+                                Text(sectionName("profile_notifications", "Bildiriş"), color = Color(0xFFCBD6EB), fontSize = 14.sp)
                             }
                         }
                     }
@@ -6225,12 +6303,12 @@ private fun TexnoTelekomMainApp(
                             Text("›", color = Color(0xFFDCE7FF), fontSize = 34.sp)
                         }
                     }
-                    ProfileItem("⚡", "Yeniliklər", Color(0xFFFFD21C)) { showPhoneInfo = true }
-                    ProfileItem("🛡️", "Təhlükəsizlik Məlumatı", Color(0xFF168BFF)) { showSecurity = true }
-                    ProfileItem("💬", "Təklif Qutusu", Color(0xFF00D5C5)) { showFeedback = true }
-                    ProfileItem("ℹ️", "Tətbiq Haqqında", Color(0xFF247BFF)) { showAbout = true }
-                    ProfileItem("🔄", "Tətbiq yenilə", Color(0xFF7A8494), enabled = false) { }
-                    ProfileItem("⚙️", "Ayarlar", Color(0xFF247BFF)) { showSettings = true; settingsSelected = null }
+                    ProfileItem("⚡", sectionName("profile_updates", "Yeniliklər"), Color(0xFFFFD21C)) { showPhoneInfo = true }
+                    ProfileItem("🛡️", sectionName("profile_security", "Təhlükəsizlik Məlumatı"), Color(0xFF168BFF)) { showSecurity = true }
+                    ProfileItem("💬", sectionName("profile_feedback", "Təklif Qutusu"), Color(0xFF00D5C5)) { showFeedback = true }
+                    ProfileItem("ℹ️", sectionName("profile_about", "Tətbiq Haqqında"), Color(0xFF247BFF)) { showAbout = true }
+                    ProfileItem("🔄", sectionName("profile_update_app", "Tətbiq yenilə"), Color(0xFF7A8494), enabled = false) { }
+                    ProfileItem("⚙️", sectionName("profile_settings", "Ayarlar"), Color(0xFF247BFF)) { showSettings = true; settingsSelected = null }
                     Spacer(Modifier.height(12.dp))
                     Card(
                         modifier = Modifier.fillMaxWidth().height(94.dp),
@@ -6290,16 +6368,16 @@ private fun TexnoTelekomMainApp(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         (if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) listOf(
-                            Triple("🔔", "Bildirişlər", "updates"),
-                            Triple("✉", "Mesajlar", "messages"),
-                            Triple("💬", "Texno Dəstək Qrupu", "group"),
-                            Triple("⌕", "Axtarış", "search"),
-                            Triple("⚙", "Parametrlər", "settings")
+                            Triple("🔔", sectionName("home_notifications", "Bildirişlər"), "updates"),
+                            Triple("✉", sectionName("home_messages", "Mesajlar"), "messages"),
+                            Triple("💬", sectionName("home_support", "Texno Dəstək Qrupu"), "group"),
+                            Triple("⌕", sectionName("home_search", "Axtarış"), "search"),
+                            Triple("⚙", sectionName("home_settings", "Parametrlər"), "settings")
                         ) else listOf(
-                            Triple("🔔", "Bildirişlər", "updates"),
-                            Triple("💬", "Texno Dəstək Qrupu", "group"),
-                            Triple("⌕", "Axtarış", "search"),
-                            Triple("⚙", "Parametrlər", "settings")
+                            Triple("🔔", sectionName("home_notifications", "Bildirişlər"), "updates"),
+                            Triple("💬", sectionName("home_support", "Texno Dəstək Qrupu"), "group"),
+                            Triple("⌕", sectionName("home_search", "Axtarış"), "search"),
+                            Triple("⚙", sectionName("home_settings", "Parametrlər"), "settings")
                         )).forEachIndexed { index, item ->
                             if (index > 0) {
                                 Box(
@@ -6730,7 +6808,7 @@ private fun TexnoTelekomMainApp(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val tabs = listOf("🏠" to "Əsas", "📱" to "Kateqoriya", "⭐" to "Favorilər", (if (isAuthorizedDevice) "🛠️" to "Admin" else "💬" to "Əlaqə"), "👤" to "Profil")
+                val tabs = listOf("🏠" to sectionName("tab_home", "Əsas"), "📱" to sectionName("tab_categories", "Kateqoriya"), "⭐" to sectionName("tab_favorites", "Favorilər"), (if (isAuthorizedDevice) "🛠️" to "Admin" else "💬" to "Əlaqə"), "👤" to sectionName("tab_profile", "Profil"))
                 tabs.forEachIndexed { index, tab ->
                     val selected = selectedBottomTab == index
                     Column(
