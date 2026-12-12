@@ -1053,18 +1053,6 @@ private data class ProgramReview(
 @Composable
 private fun ProgramReviewsSection(programId: String, programName: String) {
     val db = remember { FirebaseFirestore.getInstance() }
-    var sectionNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    DisposableEffect(db) {
-        val registration = db.collection("app_settings").document("section_names")
-            .addSnapshotListener { snapshot, error ->
-                if (error == null && snapshot != null) {
-                    @Suppress("UNCHECKED_CAST")
-                    sectionNames = (snapshot.get("names") as? Map<String, String>) ?: emptyMap()
-                }
-            }
-        onDispose { registration.remove() }
-    }
-    fun sectionName(key: String, defaultName: String): String = sectionNames[key]?.takeIf { it.isNotBlank() } ?: defaultName
     val user = FirebaseAuth.getInstance().currentUser
     var reviews by remember(programId) { mutableStateOf<List<ProgramReview>>(emptyList()) }
     var draft by remember(programId) { mutableStateOf("") }
@@ -3688,6 +3676,18 @@ private fun TexnoTelekomMainApp(
 ) {
     val context = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
+    var sectionNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    DisposableEffect(db) {
+        val registration = db.collection("app_settings").document("section_names")
+            .addSnapshotListener { snapshot, error ->
+                if (error == null && snapshot != null) {
+                    @Suppress("UNCHECKED_CAST")
+                    sectionNames = (snapshot.get("names") as? Map<String, String>) ?: emptyMap()
+                }
+            }
+        onDispose { registration.remove() }
+    }
+    fun sectionName(key: String, defaultName: String): String = sectionNames[key]?.takeIf { it.isNotBlank() } ?: defaultName
     var showGroupChat by remember { mutableStateOf(false) }
     BackHandler(enabled = showGroupChat) { showGroupChat = false }
     var groupNickname by remember { mutableStateOf(context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE).getString("nickname", "") ?: "") }
