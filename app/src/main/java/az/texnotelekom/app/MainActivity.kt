@@ -72,6 +72,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -120,6 +121,10 @@ import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TextRange
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -135,6 +140,35 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.messaging.FirebaseMessaging
+
+@Composable
+private fun PhoneInfoBodyText(body: String, onOpenError: (String) -> Unit) {
+    val context = LocalContext.current
+    val annotated = remember(body) {
+        buildAnnotatedString {
+            val pattern = Regex("""\[([^\]]+)\]\((https?://[^\s)]+)\)""")
+            var cursor = 0
+            pattern.findAll(body).forEach { match ->
+                append(body.substring(cursor, match.range.first))
+                val label = match.groupValues[1]
+                val url = match.groupValues[2]
+                pushStringAnnotation(tag = "URL", annotation = url)
+                pushStyle(SpanStyle(color = Color(0xFF55B6FF), textDecoration = TextDecoration.Underline, fontWeight = FontWeight.SemiBold))
+                append(label)
+                pop()
+                pop()
+                cursor = match.range.last + 1
+            }
+            append(body.substring(cursor))
+        }
+    }
+    ClickableText(text = annotated, style = TextStyle(color = Color.White, fontSize = 15.sp, lineHeight = 22.sp)) { offset ->
+        annotated.getStringAnnotations("URL", offset, offset).firstOrNull()?.let { annotation ->
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(annotation.item))) }
+            catch (_: Exception) { onOpenError("Link açıla bilmədi.") }
+        }
+    }
+}
 
 private val bg = Color(0xFF050A18)
 private val panel = Color(0xFF111A2C)
@@ -4011,7 +4045,11 @@ private fun TexnoTelekomMainApp(
         }
     }
     var phoneInfoTitle by remember { mutableStateOf("") }
-    var phoneInfoBody by remember { mutableStateOf("") }
+    var phoneInfoBody by remember { mutableStateOf(TextFieldValue("")) }
+    var showInlineLinkDialog by remember { mutableStateOf(false) }
+    var inlineLinkUrl by remember { mutableStateOf("") }
+    var inlineLinkStart by remember { mutableIntStateOf(0) }
+    var inlineLinkEnd by remember { mutableIntStateOf(0) }
     var phoneInfoLink by remember { mutableStateOf("") }
     var phoneInfoImage by remember { mutableStateOf<Uri?>(null) }
     var phoneInfoSticker by remember { mutableStateOf<Uri?>(null) }
@@ -4530,7 +4568,7 @@ private fun TexnoTelekomMainApp(
         val editId = editingPhoneInfoId
         val values = hashMapOf<String, Any>(
             "title" to phoneInfoTitle.trim().ifBlank { "TEXNO-MƏLUMAT" },
-            "body" to phoneInfoBody.trim(),
+            "body" to phoneInfoBody.text.trim(),
             "link_url" to phoneInfoLink.trim(),
             "image_url" to imageUrl.ifBlank { editingPhoneInfoImageUrl },
             "sticker_url" to phoneInfoStickerUrlPending.ifBlank { editingPhoneInfoStickerUrl },
@@ -4541,7 +4579,7 @@ private fun TexnoTelekomMainApp(
             else db.collection("phone_information").add(values)
         write.addOnSuccessListener {
                 phoneInfoTitle = ""
-                phoneInfoBody = ""
+                phoneInfoBody = TextFieldValue("")
                 phoneInfoLink = ""
                 phoneInfoImage = null
                 phoneInfoSticker = null
@@ -4568,7 +4606,7 @@ private fun TexnoTelekomMainApp(
 
     fun savePhoneInfo() {
         if (phoneInfoBusy) return
-        if (phoneInfoBody.isBlank() && phoneInfoImage == null && phoneInfoSticker == null && phoneInfoLink.isBlank()) {
+        if (phoneInfoBody.text.isBlank() && phoneInfoImage == null && phoneInfoSticker == null && phoneInfoLink.isBlank()) {
             error = "Məlumat yazın və ya şəkil/stiker əlavə edin."
             return
         }
@@ -5539,7 +5577,7 @@ private fun TexnoTelekomMainApp(
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Text(info.title, color = Color(0xFFFFD36A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 if (info.imageUrl.isNotBlank()) AsyncImage(model = info.imageUrl, contentDescription = info.title, modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
-                                if (info.body.isNotBlank()) Text(info.body, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp)
+                                if (info.body.isNotBlank()) PhoneInfoBodyText(info.body) { error = it }
                                 if (info.linkUrl.isNotBlank()) Text("🔗 LINK", color = Color(0xFF55B6FF), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                                     val target = info.linkUrl.trim().let { if (it.startsWith("http://", true) || it.startsWith("https://", true)) it else "https://$it" }
                                     try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
@@ -5552,7 +5590,7 @@ private fun TexnoTelekomMainApp(
                                         OutlinedButton(
                                             onClick = {
                                                 phoneInfoTitle = info.title
-                                                phoneInfoBody = info.body
+                                                phoneInfoBody = TextFieldValue(info.body, selection = TextRange(info.body.length))
                                                 phoneInfoLink = info.linkUrl
                                                 phoneInfoImage = null
                                                 phoneInfoSticker = null
@@ -6070,7 +6108,42 @@ private fun TexnoTelekomMainApp(
                             }
                             "info" -> {
                                 OutlinedTextField(phoneInfoTitle, { phoneInfoTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Başlıq") }, colors = fieldColors)
-                                OutlinedTextField(phoneInfoBody, { phoneInfoBody = it }, modifier = Modifier.fillMaxWidth(), minLines = 5, label = { Text("Məlumat mətni") }, colors = fieldColors)
+                                OutlinedTextField(value = phoneInfoBody, onValueChange = { phoneInfoBody = it }, modifier = Modifier.fillMaxWidth(), minLines = 5, label = { Text("Məlumat mətni") }, colors = fieldColors)
+                                OutlinedButton(onClick = {
+                                    val start = phoneInfoBody.selection.min
+                                    val end = phoneInfoBody.selection.max
+                                    if (start == end) {
+                                        error = "Əvvəl linkə çevirmək istədiyiniz sözü seçin."
+                                    } else {
+                                        inlineLinkStart = start
+                                        inlineLinkEnd = end
+                                        inlineLinkUrl = ""
+                                        showInlineLinkDialog = true
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) { Text("SEÇİLMİŞ SÖZƏ LİNK ƏLAVƏ ET") }
+                                Text("Mətndə sözü seçin, sonra düyməyə basıb linki daxil edin.", color = Color(0xFF9EACC5), fontSize = 12.sp)
+                                if (showInlineLinkDialog) AlertDialog(
+                                    onDismissRequest = { showInlineLinkDialog = false },
+                                    title = { Text("Seçilmiş sözə link əlavə et") },
+                                    text = { OutlinedTextField(value = inlineLinkUrl, onValueChange = { inlineLinkUrl = it }, label = { Text("URL ünvanı") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)) },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            val rawUrl = inlineLinkUrl.trim()
+                                            if (rawUrl.isNotBlank()) {
+                                                val url = if (rawUrl.startsWith("http://", true) || rawUrl.startsWith("https://", true)) rawUrl else "https://$rawUrl"
+                                                val current = phoneInfoBody.text
+                                                val start = inlineLinkStart.coerceIn(0, current.length)
+                                                val end = inlineLinkEnd.coerceIn(start, current.length)
+                                                val selected = current.substring(start, end)
+                                                val replacement = "[$selected]($url)"
+                                                val updated = current.replaceRange(start, end, replacement)
+                                                phoneInfoBody = TextFieldValue(updated, selection = TextRange(start + replacement.length))
+                                            }
+                                            showInlineLinkDialog = false
+                                        }) { Text("ƏLAVƏ ET") }
+                                    },
+                                    dismissButton = { TextButton(onClick = { showInlineLinkDialog = false }) { Text("LƏĞV ET") } }
+                                )
                                 OutlinedTextField(phoneInfoLink, { phoneInfoLink = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Link (URL) — məsələn, https://...") }, colors = fieldColors, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                                 OutlinedButton(onClick = { phoneInfoImagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text(if (phoneInfoImage == null) "Şəkil əlavə et" else "Şəkil seçildi") }
                                 OutlinedButton(onClick = { phoneStickerPicker.launch("*/*") }, modifier = Modifier.fillMaxWidth()) { Text(if (phoneInfoSticker == null) "Stiker əlavə et (istəyə bağlı)" else "Stiker seçildi") }
