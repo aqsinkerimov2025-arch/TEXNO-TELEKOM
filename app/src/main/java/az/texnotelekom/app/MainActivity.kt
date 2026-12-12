@@ -5620,7 +5620,7 @@ private fun TexnoTelekomMainApp(
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 16.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showPhoneInfoFeed = false }.padding(end = 14.dp))
-                        Text("TEXNO-MƏLUMAT", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                        Text(sectionName("home_info", "TEXNO-MƏLUMAT"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                     }
                     if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
                         AdminPhoneInfoFolders(phoneInfos)
@@ -5708,7 +5708,7 @@ private fun TexnoTelekomMainApp(
                 }
             } else if (showPrograms || showGames) {
                 val listing = if (showGames) games.filter { it.isActive || loggedIn } else programs.filter { it.isActive || loggedIn }
-                val heading = if (showGames) "OYUNLAR" else "PROQRAMLAR"
+                val heading = if (showGames) sectionName("home_games", "OYUNLAR") else sectionName("home_programs", "PROQRAMLAR")
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(homeScrollState).padding(horizontal = 16.dp, vertical = 16.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable {
@@ -5974,9 +5974,9 @@ private fun TexnoTelekomMainApp(
                     Text("KATEQORİYALAR", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
                     Text("İstədiyiniz bölməni seçin", color = Color(0xFFCBD6EB), fontSize = 14.sp)
                     listOf(
-                        Triple("📰", "TEXNO-MƏLUMAT", "phone_info"),
-                        Triple("📱", "TEXNO-TELEKOM\nPROQRAMLAR", "programs"),
-                        Triple("🎮", "OYUNLAR", "games")
+                        Triple("📰", sectionName("home_info", "TEXNO-MƏLUMAT"), "phone_info"),
+                        Triple("📱", "TEXNO-TELEKOM\n" + sectionName("home_programs", "PROQRAMLAR"), "programs"),
+                        Triple("🎮", sectionName("home_games", "OYUNLAR"), "games")
                     ).forEach { item ->
                         Card(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable {
@@ -6598,8 +6598,8 @@ private fun TexnoTelekomMainApp(
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    HomeDesignCard("🎮", "OYUNLAR", Modifier.weight(1f)) { selectedBottomTab = 2; showGames = true; showPrograms = false; showPhoneInfo = false; showPhoneInfoFeed = false; showFeedback = false }
-                    HomeDesignCard("💬", "ADMİNLƏ-ƏLAQƏ", Modifier.weight(1f)) { selectedBottomTab = 3; showPrograms = false; showGames = false; showPhoneInfo = false; showPhoneInfoFeed = false; adminEntry = null; showFeedback = true }
+                    HomeDesignCard("🎮", sectionName("home_games", "OYUNLAR"), Modifier.weight(1f)) { selectedBottomTab = 2; showGames = true; showPrograms = false; showPhoneInfo = false; showPhoneInfoFeed = false; showFeedback = false }
+                    HomeDesignCard("💬", sectionName("home_contact", "ADMİNLƏ-ƏLAQƏ"), Modifier.weight(1f)) { selectedBottomTab = 3; showPrograms = false; showGames = false; showPhoneInfo = false; showPhoneInfoFeed = false; adminEntry = null; showFeedback = true }
                 }
                 Spacer(Modifier.height(14.dp))
                 Box(Modifier.fillMaxWidth()) {
