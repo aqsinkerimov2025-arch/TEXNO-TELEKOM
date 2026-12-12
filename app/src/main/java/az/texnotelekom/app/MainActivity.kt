@@ -3467,7 +3467,6 @@ private fun StatusScreen(onBack: () -> Unit) {
 
 
 @Composable
-@Composable
 private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
     val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
@@ -3560,6 +3559,7 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
 }
 
 fun TexnoTelekomApp(
+@Composable
     onInstallUpdate: (String) -> Unit = {},
     notificationTarget: Pair<String, String>? = null,
     onNotificationTargetHandled: () -> Unit = {}
