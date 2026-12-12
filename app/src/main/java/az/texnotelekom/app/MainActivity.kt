@@ -3467,6 +3467,7 @@ private fun StatusScreen(onBack: () -> Unit) {
 
 
 @Composable
+@Composable
 private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
     val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
@@ -6758,7 +6759,7 @@ private fun TexnoTelekomMainApp(
                                         adminPanelAuthenticated = true
                                         selectedBottomTab = index
                                     } else {
-                                        Toast.makeText(context, "Admin hesabı bu cihazda aktiv deyil.", Toast.LENGTH_SHORT).show()
+                                        android.widget.Toast.makeText(context, "Admin hesabı bu cihazda aktiv deyil.", android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 } else {
                                     selectedBottomTab = index
