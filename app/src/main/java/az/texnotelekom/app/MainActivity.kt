@@ -3558,8 +3558,8 @@ private fun TexnoAuthGate(onAuthenticated: @Composable () -> Unit) {
     }
 }
 
-fun TexnoTelekomApp(
 @Composable
+fun TexnoTelekomApp(
     onInstallUpdate: (String) -> Unit = {},
     notificationTarget: Pair<String, String>? = null,
     onNotificationTargetHandled: () -> Unit = {}
