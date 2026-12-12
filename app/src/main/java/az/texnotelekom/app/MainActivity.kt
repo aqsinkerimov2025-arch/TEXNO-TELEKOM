@@ -1005,7 +1005,7 @@ data class ChannelPost(
     val description: String, val features: String, val downloadUrl: String,
     val fileSize: String, val androidRequirement: String, val channelUrl: String
 )
-data class PhoneInfo(val id: String, val title: String, val body: String, val imageUrl: String, val stickerUrl: String, val stickerMime: String, val createdAt: Long = 0L)
+data class PhoneInfo(val id: String, val title: String, val body: String, val imageUrl: String, val stickerUrl: String, val stickerMime: String, val linkUrl: String = "", val createdAt: Long = 0L)
 data class ChannelMessage(val id: String, val title: String, val body: String, val imageUrl: String, val createdAt: Long)
 data class TexnoStatus(val id: String, val uid: String, val nickname: String, val type: String, val text: String, val mediaUrl: String, val background: String, val createdAt: Long, val expiresAt: Long)
 data class GroupChatMessage(val id: String, val uid: String, val nickname: String, val text: String, val imageUrl: String, val audioUrl: String, val videoUrl: String = "", val createdAt: Long, val replyToId: String = "", val replyToNickname: String = "", val replyToText: String = "")
@@ -4012,6 +4012,7 @@ private fun TexnoTelekomMainApp(
     }
     var phoneInfoTitle by remember { mutableStateOf("") }
     var phoneInfoBody by remember { mutableStateOf("") }
+    var phoneInfoLink by remember { mutableStateOf("") }
     var phoneInfoImage by remember { mutableStateOf<Uri?>(null) }
     var phoneInfoSticker by remember { mutableStateOf<Uri?>(null) }
     var phoneInfoStickerBusy by remember { mutableStateOf(false) }
@@ -4428,6 +4429,7 @@ private fun TexnoTelekomMainApp(
                                 d.getString("body") ?: d.getString("description") ?: d.getString("content") ?: "",
                                 d.getString("image_url") ?: d.getString("imageUrl") ?: d.getString("photo_url") ?: "",
                                 d.getString("sticker_url") ?: "", d.getString("sticker_mime") ?: "",
+                                d.getString("link_url") ?: "",
                                 d.getTimestamp("created_at")?.toDate()?.time ?: 0L
                             )
                         )
@@ -4529,6 +4531,7 @@ private fun TexnoTelekomMainApp(
         val values = hashMapOf<String, Any>(
             "title" to phoneInfoTitle.trim().ifBlank { "TEXNO-MƏLUMAT" },
             "body" to phoneInfoBody.trim(),
+            "link_url" to phoneInfoLink.trim(),
             "image_url" to imageUrl.ifBlank { editingPhoneInfoImageUrl },
             "sticker_url" to phoneInfoStickerUrlPending.ifBlank { editingPhoneInfoStickerUrl },
             "sticker_mime" to phoneInfoStickerMimePending.ifBlank { editingPhoneInfoStickerMime },
@@ -4539,6 +4542,7 @@ private fun TexnoTelekomMainApp(
         write.addOnSuccessListener {
                 phoneInfoTitle = ""
                 phoneInfoBody = ""
+                phoneInfoLink = ""
                 phoneInfoImage = null
                 phoneInfoSticker = null
                 phoneInfoStickerUrlPending = ""
@@ -4564,7 +4568,7 @@ private fun TexnoTelekomMainApp(
 
     fun savePhoneInfo() {
         if (phoneInfoBusy) return
-        if (phoneInfoBody.isBlank() && phoneInfoImage == null && phoneInfoSticker == null) {
+        if (phoneInfoBody.isBlank() && phoneInfoImage == null && phoneInfoSticker == null && phoneInfoLink.isBlank()) {
             error = "Məlumat yazın və ya şəkil/stiker əlavə edin."
             return
         }
@@ -5536,6 +5540,11 @@ private fun TexnoTelekomMainApp(
                                 Text(info.title, color = Color(0xFFFFD36A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
                                 if (info.imageUrl.isNotBlank()) AsyncImage(model = info.imageUrl, contentDescription = info.title, modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
                                 if (info.body.isNotBlank()) Text(info.body, color = Color.White, fontSize = 15.sp, lineHeight = 22.sp)
+                                if (info.linkUrl.isNotBlank()) Text("🔗 LINK", color = Color(0xFF55B6FF), fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                    val target = info.linkUrl.trim().let { if (it.startsWith("http://", true) || it.startsWith("https://", true)) it else "https://$it" }
+                                    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
+                                    catch (_: Exception) { error = "Link açıla bilmədi." }
+                                }.padding(vertical = 4.dp))
                                 if (info.stickerUrl.isNotBlank()) AsyncImage(model = info.stickerUrl, contentDescription = "Stiker", modifier = Modifier.size(120.dp), contentScale = ContentScale.Fit)
                                 PhoneInfoReviewsSection(infoId = info.id, infoTitle = info.title)
                                 if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
@@ -5544,6 +5553,7 @@ private fun TexnoTelekomMainApp(
                                             onClick = {
                                                 phoneInfoTitle = info.title
                                                 phoneInfoBody = info.body
+                                                phoneInfoLink = info.linkUrl
                                                 phoneInfoImage = null
                                                 phoneInfoSticker = null
                                                 editingPhoneInfoId = info.id
@@ -5953,7 +5963,7 @@ private fun TexnoTelekomMainApp(
                                     error = ""; message = ""
                                     if (item.third == "program") clearForm()
                                     if (item.third == "game") clearGameForm()
-                                    if (item.third == "info") { phoneInfoTitle = ""; phoneInfoBody = ""; phoneInfoImage = null; phoneInfoSticker = null }
+                                    if (item.third == "info") { phoneInfoTitle = ""; phoneInfoBody = ""; phoneInfoLink = ""; phoneInfoImage = null; phoneInfoSticker = null }
                                 },
                                 shape = RoundedCornerShape(18.dp),
                                 colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))
@@ -6061,10 +6071,11 @@ private fun TexnoTelekomMainApp(
                             "info" -> {
                                 OutlinedTextField(phoneInfoTitle, { phoneInfoTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Başlıq") }, colors = fieldColors)
                                 OutlinedTextField(phoneInfoBody, { phoneInfoBody = it }, modifier = Modifier.fillMaxWidth(), minLines = 5, label = { Text("Məlumat mətni") }, colors = fieldColors)
+                                OutlinedTextField(phoneInfoLink, { phoneInfoLink = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Link (URL) — məsələn, https://...") }, colors = fieldColors, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                                 OutlinedButton(onClick = { phoneInfoImagePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text(if (phoneInfoImage == null) "Şəkil əlavə et" else "Şəkil seçildi") }
                                 OutlinedButton(onClick = { phoneStickerPicker.launch("*/*") }, modifier = Modifier.fillMaxWidth()) { Text(if (phoneInfoSticker == null) "Stiker əlavə et (istəyə bağlı)" else "Stiker seçildi") }
                                 Button(onClick = { savePhoneInfo() }, enabled = !phoneInfoBusy, modifier = Modifier.fillMaxWidth()) { Text(if (phoneInfoBusy) "Yadda saxlanılır..." else if (editingPhoneInfoId != null) "DƏYİŞİKLİKLƏRİ YADDA SAXLA" else "TEXNO-MƏLUMATI paylaş") }
-                                if (editingPhoneInfoId != null) TextButton(onClick = { editingPhoneInfoId = null; phoneInfoTitle = ""; phoneInfoBody = ""; phoneInfoImage = null; phoneInfoSticker = null; editingPhoneInfoImageUrl = ""; editingPhoneInfoStickerUrl = ""; editingPhoneInfoStickerMime = "" }) { Text("REDaktəni ləğv et") }
+                                if (editingPhoneInfoId != null) TextButton(onClick = { editingPhoneInfoId = null; phoneInfoTitle = ""; phoneInfoBody = ""; phoneInfoLink = ""; phoneInfoImage = null; phoneInfoSticker = null; editingPhoneInfoImageUrl = ""; editingPhoneInfoStickerUrl = ""; editingPhoneInfoStickerMime = "" }) { Text("REDaktəni ləğv et") }
                             }
                         }
                         if (error.isNotBlank()) Text(error, color = Color(0xFFFF7777), fontSize = 13.sp)
