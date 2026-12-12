@@ -1860,6 +1860,8 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     val isOwner = auth.currentUser?.uid == ADMIN_UID
     var removedFromGroup by remember { mutableStateOf(false) }
     var groupRemovalReason by remember { mutableStateOf("") }
+    var confirmRemoveGroupMember by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
+    var removingGroupMember by remember { mutableStateOf(false) }
     DisposableEffect(currentUid) {
         if (currentUid.isBlank()) onDispose { }
         else {
@@ -2383,6 +2385,52 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 confirmButton = { TextButton(onClick = onClose) { Text("BAĞLA") } }
             )
         }
+        confirmRemoveGroupMember?.let { target ->
+            AlertDialog(
+                onDismissRequest = { if (!removingGroupMember) confirmRemoveGroupMember = null },
+                title = { Text("ÜZVÜ QRUPDAN SİL") },
+                text = { Text("${target.second} adlı istifadəçinin qrup girişi bağlansın? Bu əməliyyat yalnız əsas admin tərəfindən edilə bilər.") },
+                confirmButton = {
+                    TextButton(
+                        enabled = !removingGroupMember,
+                        onClick = {
+                            if (auth.currentUser?.uid != ADMIN_UID || target.first == ADMIN_UID || target.first == currentUid) {
+                                status = "Bu əməliyyat üçün admin icazəsi yoxdur."
+                                confirmRemoveGroupMember = null
+                            } else {
+                                removingGroupMember = true
+                                db.collection("group_removed_users").document(target.first).set(
+                                    mapOf(
+                                        "uid" to target.first,
+                                        "nickname" to target.second,
+                                        "reason" to "Admin tərəfindən qrupdan uzaqlaşdırılıb",
+                                        "removed_by" to ADMIN_UID,
+                                        "removed_at" to FieldValue.serverTimestamp()
+                                    ),
+                                    SetOptions.merge()
+                                ).addOnSuccessListener {
+                                    db.collection("group_presence").document(target.first).update(
+                                        mapOf("online" to false, "removed_from_group" to true)
+                                    ).addOnCompleteListener {
+                                        removingGroupMember = false
+                                        confirmRemoveGroupMember = null
+                                        selectedGroupMemberProfile = null
+                                        showMembersDialog = false
+                                        status = "${target.second} qrupdan silindi."
+                                    }
+                                }.addOnFailureListener { error ->
+                                    removingGroupMember = false
+                                    status = "Üzv silinmədi: ${error.localizedMessage}"
+                                }
+                            }
+                        }
+                    ) { Text(if (removingGroupMember) "SİLİNİR..." else "QRUPDAN SİL", color = Color(0xFFFF8A80)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmRemoveGroupMember = null }, enabled = !removingGroupMember) { Text("LƏĞV ET") }
+                }
+            )
+        }
         if (showMembersDialog) {
             AlertDialog(
                 onDismissRequest = { showMembersDialog = false },
@@ -2570,6 +2618,16 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                             else "TEXNO-TELEKOM Dəstək Qrupunun üzvü.",
                             color = Color.White, fontSize = 14.sp
                         )
+                    }
+                    if (auth.currentUser?.uid == ADMIN_UID && !selfProfile && !adminProfile) {
+                        Button(
+                            onClick = { confirmRemoveGroupMember = Triple(member.first, member.second, member.third) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB3261E)),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Text("ÜZVÜ QRUPDAN SİL", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         @Composable fun ProfileAction(label: String, selected: Boolean, action: () -> Unit) {
