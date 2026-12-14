@@ -2377,7 +2377,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { onClose() }.padding(horizontal = 8.dp))
             SupportBadgeLogo(size = 42.dp)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text("TEXNO DƏSTƏK QRUPU", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                Text(sectionName("home_support", "TEXNO DƏSTƏK QRUPU"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
                 if (groupSubtitle.isNotBlank()) Text(groupSubtitle, color = Color(0xFFBDBDBD), fontSize = 11.sp, lineHeight = 16.sp, maxLines = 5, softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
             }
             Box {
@@ -5294,7 +5294,7 @@ private fun TexnoTelekomMainApp(
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { showFeedback = false }.padding(end = 14.dp))
-                    Text("ADMİNLƏ-ƏLAQƏ", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                    Text(sectionName("home_contact", "ADMİNLƏ-ƏLAQƏ"), color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1425)), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
@@ -6593,8 +6593,8 @@ private fun TexnoTelekomMainApp(
                 Spacer(Modifier.height(12.dp))
                 Spacer(Modifier.height(22.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    HomeDesignCard("📰", "TEXNO-MƏLUMAT", Modifier.weight(1f), showMelumatLogo = true) { selectedBottomTab = 0; showPhoneInfoFeed = true; showPhoneInfo = false; showPrograms = false; showGames = false; showFeedback = false }
-                    HomeDesignCard("📱", "TEXNO-TELEKOM PROQRAMLAR", Modifier.weight(1f), showLogo = true) { selectedBottomTab = 1; showPrograms = true; showGames = false; showPhoneInfo = false; showPhoneInfoFeed = false; showFeedback = false }
+                    HomeDesignCard("📰", sectionName("home_info", "TEXNO-MƏLUMAT"), Modifier.weight(1f), showMelumatLogo = true) { selectedBottomTab = 0; showPhoneInfoFeed = true; showPhoneInfo = false; showPrograms = false; showGames = false; showFeedback = false }
+                    HomeDesignCard("📱", "TEXNO-TELEKOM " + sectionName("home_programs", "PROQRAMLAR"), Modifier.weight(1f), showLogo = true) { selectedBottomTab = 1; showPrograms = true; showGames = false; showPhoneInfo = false; showPhoneInfoFeed = false; showFeedback = false }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
