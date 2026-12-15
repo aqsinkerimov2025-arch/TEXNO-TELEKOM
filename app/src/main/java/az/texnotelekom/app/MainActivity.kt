@@ -2377,7 +2377,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { onClose() }.padding(horizontal = 8.dp))
             SupportBadgeLogo(size = 42.dp)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(sectionName("home_support", "TEXNO DƏSTƏK QRUPU"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                Text("TEXNO DƏSTƏK QRUPU", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
                 if (groupSubtitle.isNotBlank()) Text(groupSubtitle, color = Color(0xFFBDBDBD), fontSize = 11.sp, lineHeight = 16.sp, maxLines = 5, softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
             }
             Box {
