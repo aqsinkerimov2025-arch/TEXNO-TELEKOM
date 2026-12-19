@@ -1830,6 +1830,9 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     var groupMemberPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var profilePhotoUploading by remember { mutableStateOf(false) }
     var showGroupOptions by remember { mutableStateOf(false) }
+    var showGroupInfo by remember { mutableStateOf(false) }
+    var showGroupSearch by remember { mutableStateOf(false) }
+    var groupSearchQuery by remember { mutableStateOf("") }
     var showBlockedUsersDialog by remember { mutableStateOf(false) }
     var blockedGroupUids by remember { mutableStateOf<Set<String>>(emptySet()) }
     var allGroupMessages by remember { mutableStateOf<List<GroupChatMessage>>(emptyList()) }
@@ -2300,87 +2303,200 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         }
     }
 
-    val homeBackgroundBrush = Brush.linearGradient(
-        colorStops = arrayOf(
-            0.00f to Color(0xFF030712),
-            0.12f to Color(0xFF071329),
-            0.23f to Color(0xFF081B38),
-            0.38f to Color(0xFF0B2550),
-            0.52f to Color(0xFF050B18),
-            0.66f to Color(0xFF081A35),
-            0.79f to Color(0xFF0A2450),
-            0.91f to Color(0xFF071329),
-            1.00f to Color(0xFF030712)
-        ),
-        start = Offset.Zero,
-        end = Offset(900f, 1500f)
+    val homeBackgroundBrush = Brush.verticalGradient(
+        colors = listOf(Color(0xFF05030D), Color(0xFF100727), Color(0xFF070411), Color(0xFF030208))
     )
+    val neonPurple = Color(0xFFB84CFF)
+    val deepPanel = Color(0xFF17112B)
     Column(
         Modifier.fillMaxSize()
             .background(homeBackgroundBrush)
             .drawBehind {
                 drawRect(brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF168BFF).copy(alpha = 0.24f), Color(0xFF168BFF).copy(alpha = 0.12f), Color.Transparent),
-                    center = Offset(size.width * 0.28f, size.height * 0.78f),
-                    radius = size.maxDimension * 0.62f
-                ))
-                drawRect(brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF008DFF).copy(alpha = 0.22f), Color(0xFF0054C8).copy(alpha = 0.16f), Color.Transparent),
-                    center = Offset(size.width * 0.86f, size.height * 0.42f),
-                    radius = size.maxDimension * 0.58f
-                ))
-                drawRect(brush = Brush.linearGradient(
-                    colors = listOf(Color.Transparent, Color(0xFF36A9FF).copy(alpha = 0.12f), Color.Transparent),
-                    start = Offset(0f, size.height * 0.84f),
-                    end = Offset(size.width, size.height * 0.58f)
+                    colors = listOf(Color(0xFF8A22FF).copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(size.width * 0.5f, size.height * 0.3f),
+                    radius = size.maxDimension * 0.8f
                 ))
             }
             .statusBarsPadding().navigationBarsPadding().imePadding()
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { onClose() }.padding(horizontal = 8.dp))
-            SupportBadgeLogo(size = 42.dp)
+            SupportBadgeLogo(size = 44.dp)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text("TEXNO DƏSTƏK QRUPU", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
-                if (groupSubtitle.isNotBlank()) Text(groupSubtitle, color = Color(0xFFBDBDBD), fontSize = 11.sp, lineHeight = 16.sp, maxLines = 5, softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
+                Text("${groupMembers.size} üzv · ${groupMembers.count { it.third }} onlayn", color = Color(0xFFC9B6E8), fontSize = 11.sp)
             }
             Box {
                 IconButton(onClick = { showGroupOptions = true }) {
                     Text("⋮", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
                 DropdownMenu(expanded = showGroupOptions, onDismissRequest = { showGroupOptions = false }) {
-                    DropdownMenuItem(
-                        text = { Text("🚫 Blok siyahısı") },
-                        onClick = { showGroupOptions = false; showBlockedUsersDialog = true }
-                    )
+                    DropdownMenuItem(text = { Text("🔎 Mesajlarda axtar") }, onClick = { showGroupOptions = false; showGroupSearch = true })
+                    DropdownMenuItem(text = { Text("👥 Üzvlər") }, onClick = { showGroupOptions = false; showMembersDialog = true })
+                    DropdownMenuItem(text = { Text("🚫 Blok siyahısı") }, onClick = { showGroupOptions = false; showBlockedUsersDialog = true })
+                    DropdownMenuItem(text = { Text("⚙ Qrup məlumatı") }, onClick = { showGroupOptions = false; showGroupInfo = true })
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().clickable { showMembersDialog = true }.padding(start = 70.dp, end = 16.dp, top = 0.dp, bottom = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF241052), Color(0xFF09091C), Color(0xFF30105A))))
+                .border(1.dp, Color(0xFF9B35FF), RoundedCornerShape(22.dp))
+                .clickable { showGroupInfo = true }
+                .padding(horizontal = 14.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("👥 Üzvlər: ${groupMembers.size}", color = Color(0xFFE0E0E0), fontSize = 11.sp)
-            Spacer(Modifier.width(12.dp))
-            Text("🟢 Onlayn: ${groupMembers.count { it.third }}", color = Color(0xFF72D99A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Text("SİYAHI", color = Color(0xFFFFD36A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("👑", fontSize = 32.sp)
+            Text("TEXNO", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Text("DƏSTƏK QRUPU", color = Color(0xFFE8D8FF), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Sual ver  •  Dəstək al  •  Birlikdə öyrən", color = Color(0xFFFFD93D), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 7.dp))
+            Text("QRUP MƏLUMATLARI  ›", color = Color(0xFFD8A8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 9.dp))
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)
+                .clip(RoundedCornerShape(17.dp)).background(deepPanel)
+                .clickable { showGroupInfo = true }.padding(13.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("📣", fontSize = 22.sp)
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text("Qrup haqqında", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text("TEXNO-TELEKOM istifadəçiləri üçün dəstək və yardım qrupu", color = Color(0xFFC9C0D8), fontSize = 11.sp)
+                }
+                Text("›", color = Color(0xFFD59AFF), fontSize = 28.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            @Composable fun GroupShortcut(icon: String, label: String, action: () -> Unit) {
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
+                        .background(Color(0xFF1B1234)).border(1.dp, Color(0x443F1B70), RoundedCornerShape(15.dp))
+                        .clickable(onClick = action).padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(icon, fontSize = 22.sp)
+                    Text(label, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            GroupShortcut("👥", "Üzvlər") { showMembersDialog = true }
+            GroupShortcut("⭐", "Faydalı") { showGroupInfo = true }
+            GroupShortcut("⚡", "Tez dəstək") { showGroupSearch = true }
+            GroupShortcut("🎧", "Admin") { if (isGroupAdmin) showManagementPanel = true else status = "Admin bölməsi yalnız idarəçilər üçündür." }
         }
         Row(
-            Modifier.fillMaxWidth().clickable { showGroupRules = true }.padding(start = 70.dp, end = 16.dp, top = 0.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp)
+                .clip(RoundedCornerShape(16.dp)).background(Color(0xFF1B1530))
+                .clickable { showGroupInfo = true }.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("📋", fontSize = 13.sp)
-            Spacer(Modifier.width(6.dp))
-            Text("QRUP QAYDALARI", color = Color(0xFFFFD36A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("📌", fontSize = 20.sp)
+            Column(Modifier.weight(1f).padding(start = 9.dp)) {
+                Text("SABİTLƏNMİŞ ELAN", color = neonPurple, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                Text("Xoş gəlmisiniz! TEXNO DƏSTƏK QRUPU — suallarınızı burada paylaşın.", color = Color.White, fontSize = 12.sp, maxLines = 2)
+            }
+            Text("›", color = Color(0xFFD8A8FF), fontSize = 25.sp)
         }
-        HorizontalDivider(color = Color(0xFF303030))
+        HorizontalDivider(color = Color(0xFF47236C))
         if (removedFromGroup) {
             AlertDialog(
                 onDismissRequest = { },
                 title = { Text("Qrupdan uzaqlaşdırılmısınız") },
                 text = { Text("Admin bu hesabın qrupda iştirakını dayandırıb.\n\nSəbəb: " + groupRemovalReason.ifBlank { "Qrup qaydalarının pozulması" } + "\n\nQrupa giriş yalnız admin sizi siyahıdan çıxardıqdan sonra bərpa olunacaq.") },
                 confirmButton = { TextButton(onClick = onClose) { Text("BAĞLA") } }
+            )
+        }
+        if (showGroupInfo) {
+            Dialog(onDismissRequest = { showGroupInfo = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+                Column(
+                    Modifier.fillMaxSize().background(Color(0xFF080511))
+                        .statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("‹", color = neonPurple, fontSize = 32.sp, modifier = Modifier.clickable { showGroupInfo = false })
+                        Spacer(Modifier.weight(1f))
+                        Text("Qrup məlumatı", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text("⋮", color = neonPurple, fontSize = 25.sp)
+                    }
+                    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        SupportBadgeLogo(size = 124.dp)
+                        Text("TEXNO DƏSTƏK QRUPU", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 12.dp))
+                        Text("${groupMembers.size} üzv", color = Color(0xFFD2B9FF), fontSize = 16.sp)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        @Composable fun InfoAction(icon: String, label: String, action: () -> Unit) {
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF1C1234))
+                                .clickable(onClick = action).padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(icon, color = neonPurple, fontSize = 24.sp)
+                                Text(label, color = Color.White, fontSize = 11.sp)
+                            }
+                        }
+                        InfoAction("🔔", "Səssizləşdir") { status = "Bildiriş səssizləşdirmə parametri cihazda tətbiq olunacaq." }
+                        InfoAction("⌕", "Axtarış") { showGroupInfo = false; showGroupSearch = true }
+                        InfoAction("↗", "Paylaş") {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("TEXNO-TELEKOM", "TEXNO DƏSTƏK QRUPU"))
+                            status = "Qrup adı köçürüldü."
+                        }
+                        InfoAction("•••", "Daha çox") { showGroupInfo = false; showGroupOptions = true }
+                    }
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF17112B)).padding(16.dp)) {
+                        @Composable fun InfoRow(icon: String, label: String, detail: String = "", action: () -> Unit) {
+                            Row(Modifier.fillMaxWidth().clickable(onClick = action).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(icon, fontSize = 20.sp)
+                                Text(label, color = Color.White, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                                if (detail.isNotBlank()) Text(detail, color = Color(0xFFBBA8DB), fontSize = 12.sp)
+                                Text("›", color = neonPurple, fontSize = 23.sp, modifier = Modifier.padding(start = 7.dp))
+                            }
+                            HorizontalDivider(color = Color(0xFF332447))
+                        }
+                        InfoRow("ⓘ", "Qrup haqqında", "Dəstək və yardım") { status = "TEXNO-TELEKOM istifadəçiləri üçün dəstək və yardım qrupu." }
+                        InfoRow("🛡", "Qaydalar") { showGroupInfo = false; showGroupRules = true }
+                        InfoRow("▧", "Media, fayllar və keçidlər") { showGroupInfo = false; showGroupSearch = true }
+                        InfoRow("▥", "Mesajlar haqqında statistika", "${allGroupMessages.size}") { status = "Ümumi mesaj sayı: ${allGroupMessages.size}" }
+                    }
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF17112B)).padding(16.dp)) {
+                        Row(Modifier.fillMaxWidth().clickable { showGroupInfo = false; if (isGroupAdmin) showManagementPanel = true else status = "Adminlər siyahısı yalnız admin tərəfindən idarə olunur." }.padding(vertical = 10.dp)) {
+                            Text("👑   Adminlər", color = Color.White, modifier = Modifier.weight(1f))
+                            Text(if (isOwner) "1" else "—", color = Color(0xFFBBA8DB))
+                        }
+                        HorizontalDivider(color = Color(0xFF332447))
+                        Row(Modifier.fillMaxWidth().clickable { showGroupInfo = false; showMembersDialog = true }.padding(vertical = 10.dp)) {
+                            Text("👥   Üzvlər", color = Color.White, modifier = Modifier.weight(1f))
+                            Text(groupMembers.size.toString(), color = Color(0xFFBBA8DB))
+                        }
+                    }
+                    Text("TEXNO-TELEKOM", color = Color(0xFF8B6DB3), fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 12.dp))
+                }
+            }
+        }
+        if (showGroupSearch) {
+            AlertDialog(
+                onDismissRequest = { showGroupSearch = false },
+                title = { Text("Mesajlarda axtarış") },
+                text = {
+                    OutlinedTextField(value = groupSearchQuery, onValueChange = { groupSearchQuery = it },
+                        singleLine = true, label = { Text("Axtarış sözü") })
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val q = groupSearchQuery.trim()
+                        val found = messages.indexOfLast { it.text.contains(q, ignoreCase = true) }
+                        showGroupSearch = false
+                        if (q.isBlank()) status = "Axtarış sözü daxil edin."
+                        else if (found >= 0) {
+                            val reversedIndex = messages.size - 1 - found
+                            scope.launch { messageListState.animateScrollToItem(reversedIndex.coerceAtLeast(0)) }
+                            status = "Uyğun mesaj tapıldı."
+                        } else status = "Uyğun mesaj tapılmadı."
+                    }) { Text("AXTAR") }
+                },
+                dismissButton = { TextButton(onClick = { showGroupSearch = false }) { Text("BAĞLA") } }
             )
         }
         if (showMembersDialog) {
