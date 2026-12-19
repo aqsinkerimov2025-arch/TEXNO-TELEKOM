@@ -1746,7 +1746,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         onDispose { auth.removeAuthStateListener(authListener) }
     }
     val nicknamePrefKey = if (accountUid.isBlank()) "nickname_guest" else "nickname_$accountUid"
-    val prefs = remember(accountUid) { context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE) }
+    val prefs = remember(accountUid) { context.getSharedPreferences("texno_group_chat_v2", Context.MODE_PRIVATE) }
     var nickname by remember(accountUid) { mutableStateOf(prefs.getString(nicknamePrefKey, "") ?: "") }
     var nameConfirmed by remember(accountUid) { mutableStateOf(nickname.trim().length >= 2) }
     var draft by remember { mutableStateOf("") }
@@ -1840,7 +1840,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             status = "Profil şəkli yüklənir..."
             uploadPhoneImage(context, uri) { result ->
                 result.onSuccess { photoUrl ->
-                    db.collection("group_presence").document(currentUid)
+                    db.collection("group_presence_v2").document(currentUid)
                         .set(mapOf("profile_photo_url" to photoUrl, "updated_at" to FieldValue.serverTimestamp()), SetOptions.merge())
                         .addOnSuccessListener {
                             profilePhotoUploading = false
@@ -1863,7 +1863,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     DisposableEffect(currentUid) {
         if (currentUid.isBlank()) onDispose { }
         else {
-            val removalListener = db.collection("group_removed_users").document(currentUid)
+            val removalListener = db.collection("group_removed_users_v2").document(currentUid)
                 .addSnapshotListener { doc, error ->
                     if (error == null) {
                         removedFromGroup = doc?.exists() == true
@@ -1878,7 +1878,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         if (currentUid.isBlank()) {
             onDispose { }
         } else {
-            val blockListener = db.collection("group_user_blocks").document(currentUid)
+            val blockListener = db.collection("group_user_blocks_v2").document(currentUid)
                 .addSnapshotListener { doc, error ->
                     if (error == null) {
                         blockedGroupUids = (doc?.get("blocked_uids") as? List<*>)
@@ -1894,7 +1894,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     }
     fun setGroupUserBlocked(uid: String, blocked: Boolean) {
         if (uid.isBlank() || uid == currentUid || currentUid.isBlank()) return
-        val ref = db.collection("group_user_blocks").document(currentUid)
+        val ref = db.collection("group_user_blocks_v2").document(currentUid)
         val update = if (blocked) FieldValue.arrayUnion(uid) else FieldValue.arrayRemove(uid)
         ref.set(
             mapOf("blocked_uids" to update, "updated_at" to FieldValue.serverTimestamp()),
@@ -1911,7 +1911,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         if (uid == ADMIN_UID) {
             isGroupAdmin = true
         } else {
-            db.collection("group_managers").document(uid).get()
+            db.collection("group_managers_v2").document(uid).get()
                 .addOnSuccessListener { isGroupAdmin = it.exists() }
                 .addOnFailureListener { isGroupAdmin = false }
         }
@@ -1922,7 +1922,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         if (accountUid.isBlank()) {
             onDispose { }
         } else {
-            val registration = db.collection("group_settings").document("bubble_style")
+            val registration = db.collection("group_settings_v2").document("bubble_style")
                 .addSnapshotListener { doc, error ->
                     if (error == null && doc != null && doc.exists()) {
                         bubbleStyle = doc.getString("style") ?: "default"
@@ -1953,7 +1953,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     var removedUsersCount by remember { mutableIntStateOf(0) }
     LaunchedEffect(accountUid) {
         if (accountUid.isBlank()) return@LaunchedEffect
-        db.collection("group_settings").document("group_subtitle").get()
+        db.collection("group_settings_v2").document("group_subtitle").get()
             .addOnSuccessListener { doc ->
                 groupSubtitle = doc.getString("text") ?: "Ümumi söhbət"
             }
@@ -1962,7 +1962,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         if (!isGroupAdmin || groupSubtitleSaving) return
         groupSubtitleSaving = true
         val cleanValue = value.trim()
-        db.collection("group_settings").document("group_subtitle")
+        db.collection("group_settings_v2").document("group_subtitle")
             .set(mapOf("text" to cleanValue, "updated_at" to FieldValue.serverTimestamp()))
             .addOnSuccessListener {
                 groupSubtitle = cleanValue
@@ -1978,7 +1978,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     }
     LaunchedEffect(isGroupAdmin) {
         if (!isGroupAdmin) return@LaunchedEffect
-        db.collection("group_settings").document("admin_controls").get()
+        db.collection("group_settings_v2").document("admin_controls").get()
             .addOnSuccessListener { doc ->
                 antiSpamEnabled = doc.getBoolean("anti_spam") ?: false
                 allowMedia = doc.getBoolean("allow_media") ?: true
@@ -1989,21 +1989,21 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 starsEnabled = doc.getBoolean("stars_enabled") ?: false
                 slowModeSeconds = (doc.getLong("slow_mode_seconds") ?: 0L).toInt()
             }
-        db.collection("group_removed_users").get()
+        db.collection("group_removed_users_v2").get()
             .addOnSuccessListener { removedUsersCount = it.size() }
-        db.collection("group_managers").get()
+        db.collection("group_managers_v2").get()
             .addOnSuccessListener { snap -> groupManagerUids = snap.documents.map { it.id }.filter { it != ADMIN_UID } }
     }
     fun saveAdminControl(field: String, value: Any) {
         if (!isGroupAdmin) return
-        db.collection("group_settings").document("admin_controls")
+        db.collection("group_settings_v2").document("admin_controls")
             .set(mapOf(field to value, "updated_at" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
             .addOnFailureListener { status = "Parametr yadda saxlanmadı: ${it.localizedMessage}" }
     }
     fun addGroupManager(uid: String) {
         val cleanUid = uid.trim()
         if (!isGroupAdmin || cleanUid.isBlank() || cleanUid == ADMIN_UID) return
-        db.collection("group_managers").document(cleanUid)
+        db.collection("group_managers_v2").document(cleanUid)
             .set(mapOf("uid" to cleanUid, "added_at" to FieldValue.serverTimestamp(),
                 "permissions" to mapOf("media" to allowMedia, "add_users" to allowAddUsers,
                     "pin_messages" to allowPinMessages, "edit_own_tags" to allowEditOwnTags,
@@ -2011,7 +2011,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             .addOnSuccessListener {
                 showAddManagerDialog = false
                 managerUidDraft = ""
-                db.collection("group_managers").get().addOnSuccessListener { snap ->
+                db.collection("group_managers_v2").get().addOnSuccessListener { snap ->
                     groupManagerUids = snap.documents.map { it.id }.filter { it != ADMIN_UID }
                 }
                 status = "İstifadəçiyə adminlik verildi."
@@ -2021,7 +2021,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     fun addGroupException(uid: String) {
         val cleanUid = uid.trim()
         if (!isGroupAdmin || cleanUid.isBlank()) return
-        db.collection("group_exceptions").document(cleanUid)
+        db.collection("group_exceptions_v2").document(cleanUid)
             .set(mapOf("uid" to cleanUid, "created_at" to FieldValue.serverTimestamp()))
             .addOnSuccessListener { showExceptionDialog = false; exceptionUidDraft = ""; status = "İstisna əlavə edildi." }
             .addOnFailureListener { status = "İstisna əlavə edilmədi: ${it.localizedMessage}" }
@@ -2033,7 +2033,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     var rulesSaving by remember { mutableStateOf(false) }
     LaunchedEffect(accountUid) {
         if (accountUid.isBlank()) return@LaunchedEffect
-        db.collection("group_settings").document("rules").get()
+        db.collection("group_settings_v2").document("rules").get()
             .addOnSuccessListener { doc ->
                 val saved = doc.getString("text")
                 if (!saved.isNullOrBlank()) groupRules = saved
@@ -2042,7 +2042,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     fun saveGroupRules() {
         if (!isGroupAdmin || rulesSaving) return
         rulesSaving = true
-        db.collection("group_settings").document("rules")
+        db.collection("group_settings_v2").document("rules")
             .set(mapOf("text" to rulesDraft.trim(), "updated_at" to FieldValue.serverTimestamp()))
             .addOnSuccessListener {
                 groupRules = rulesDraft.trim()
@@ -2058,7 +2058,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     fun deleteAllGroupMessages() {
         if (!isGroupAdmin || managementBusy) return
         managementBusy = true
-        db.collection("group_messages").get()
+        db.collection("group_messages_v2").get()
             .addOnSuccessListener { snapshot ->
                 val chunks = snapshot.documents.chunked(450)
                 fun deleteChunk(index: Int) {
@@ -2094,7 +2094,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 result.onSuccess { url ->
                     val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to url, "video_url" to "", "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
                     reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "📷 Şəkil" }.take(180) }
-                    db.collection("group_messages").add(data)
+                    db.collection("group_messages_v2").add(data)
                         .addOnSuccessListener { busy = false; reply = null; status = "" }
                         .addOnFailureListener { busy = false; status = "Şəkil göndərilmədi: ${it.localizedMessage}" }
                 }.onFailure { busy = false; status = "Şəkil yüklənmədi: ${it.localizedMessage}" }
@@ -2109,7 +2109,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 result.onSuccess { url ->
                     val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to "", "video_url" to url, "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
                     reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "🎬 Video" }.take(180) }
-                    db.collection("group_messages").add(data)
+                    db.collection("group_messages_v2").add(data)
                         .addOnSuccessListener { busy = false; reply = null; status = "" }
                         .addOnFailureListener { busy = false; status = "Video göndərilmədi: ${it.localizedMessage}" }
                 }.onFailure { busy = false; status = "Video yüklənmədi: ${it.localizedMessage}" }
@@ -2172,7 +2172,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         if (!nameConfirmed || currentUser == null || nickname.trim().length < 2) {
             onDispose { }
         } else {
-            val presenceRef = db.collection("group_presence").document(currentUser.uid)
+            val presenceRef = db.collection("group_presence_v2").document(currentUser.uid)
             presenceRef.set(
                 mapOf(
                     "uid" to currentUser.uid,
@@ -2182,7 +2182,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 ),
                 com.google.firebase.firestore.SetOptions.merge()
             )
-            val presenceListener = db.collection("group_presence")
+            val presenceListener = db.collection("group_presence_v2")
                 .addSnapshotListener { snapshot, error ->
                     if (error == null && snapshot != null) {
                         groupMemberPhotos = snapshot.documents.associate { doc ->
@@ -2215,7 +2215,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             onDispose { }
         } else {
             messagesLoaded = false
-            val registration = db.collection("group_messages")
+            val registration = db.collection("group_messages_v2")
                 .orderBy("created_at", com.google.firebase.firestore.Query.Direction.DESCENDING)
                 .limit(200)
                 .addSnapshotListener { snap, error ->
@@ -2247,7 +2247,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         withGroupUser { user ->
             val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to value, "image_url" to "", "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
             reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { if (it.imageUrl.isNotBlank()) "📷 Şəkil" else "🎙 Səs mesajı" }.take(180) }
-            db.collection("group_messages").add(data)
+            db.collection("group_messages_v2").add(data)
                 .addOnSuccessListener { draft = ""; reply = null; busy = false; status = "" }
                 .addOnFailureListener { busy = false; status = "Mesaj göndərilmədi: ${it.localizedMessage}" }
         }
@@ -2292,7 +2292,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                 result.onSuccess { url ->
                     val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to "", "audio_url" to url, "created_at" to FieldValue.serverTimestamp())
                     reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "🎙 Səs mesajı" }.take(180) }
-                    db.collection("group_messages").add(data)
+                    db.collection("group_messages_v2").add(data)
                         .addOnSuccessListener { busy = false; reply = null; file.delete(); status = "" }
                         .addOnFailureListener { busy = false; status = "Səs göndərilmədi: ${it.localizedMessage}" }
                 }.onFailure { busy = false; status = "Səs yüklənmədi: ${it.localizedMessage}" }
@@ -2853,12 +2853,12 @@ private fun GroupManagementAdminPanel() {
         "classic" to "Klassik"
     )
     LaunchedEffect(Unit) {
-        db.collection("group_settings").document("bubble_style").get()
+        db.collection("group_settings_v2").document("bubble_style").get()
             .addOnSuccessListener { bubbleStyle = it.getString("style") ?: "default" }
     }
     fun saveBubbleStyle(style: String) {
         if (uid != ADMIN_UID) return
-        db.collection("group_settings").document("bubble_style")
+        db.collection("group_settings_v2").document("bubble_style")
             .set(mapOf("style" to style, "updated_at" to FieldValue.serverTimestamp()))
             .addOnSuccessListener { bubbleStyle = style }
     }
@@ -2894,12 +2894,12 @@ private fun GroupManagementAdminPanel() {
 
     LaunchedEffect(uid) {
         if (uid.isNotBlank() && uid != ADMIN_UID) {
-            db.collection("group_managers").document(uid).get()
+            db.collection("group_managers_v2").document(uid).get()
                 .addOnSuccessListener { isManager = it.exists() }
         }
-        db.collection("group_settings").document("group_subtitle").get()
+        db.collection("group_settings_v2").document("group_subtitle").get()
             .addOnSuccessListener { subtitle = it.getString("text") ?: "Ümumi söhbət" }
-        db.collection("group_settings").document("admin_controls").get().addOnSuccessListener { d ->
+        db.collection("group_settings_v2").document("admin_controls").get().addOnSuccessListener { d ->
             antiSpam = d.getBoolean("anti_spam") ?: false
             allowMedia = d.getBoolean("allow_media") ?: true
             allowAddUsers = d.getBoolean("allow_add_users") ?: true
@@ -2909,8 +2909,8 @@ private fun GroupManagementAdminPanel() {
             stars = d.getBoolean("stars_enabled") ?: false
             slowMode = (d.getLong("slow_mode_seconds") ?: 0L).toInt()
         }
-        db.collection("group_managers").get().addOnSuccessListener { managers = it.documents.map { doc -> doc.id }.filter { it != ADMIN_UID } }
-        db.collection("group_messages").get().addOnSuccessListener { snap ->
+        db.collection("group_managers_v2").get().addOnSuccessListener { managers = it.documents.map { doc -> doc.id }.filter { it != ADMIN_UID } }
+        db.collection("group_messages_v2").get().addOnSuccessListener { snap ->
             groupUsers = snap.documents.mapNotNull { doc ->
                 val userId = doc.getString("uid").orEmpty()
                 val name = doc.getString("nickname").orEmpty().trim()
@@ -2919,17 +2919,17 @@ private fun GroupManagementAdminPanel() {
                 .values.mapNotNull { sameName -> sameName.firstOrNull() }
                 .sortedBy { it.second.lowercase() }
         }
-        db.collection("group_settings").document("rules").get()
+        db.collection("group_settings_v2").document("rules").get()
             .addOnSuccessListener { rules = it.getString("text") ?: "" }
     }
     fun saveSubtitle(value: String) {
-        db.collection("group_settings").document("group_subtitle")
+        db.collection("group_settings_v2").document("group_subtitle")
             .set(mapOf("text" to value.trim(), "updated_at" to FieldValue.serverTimestamp()))
             .addOnSuccessListener { subtitle = value.trim(); editingSubtitle = false; status = "Qrupun alt yazısı yadda saxlandı." }
             .addOnFailureListener { status = "Xəta: ${it.localizedMessage}" }
     }
     fun saveControl(key: String, value: Any) {
-        db.collection("group_settings").document("admin_controls")
+        db.collection("group_settings_v2").document("admin_controls")
             .set(mapOf(key to value, "updated_at" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
             .addOnFailureListener { status = "Parametr yadda saxlanmadı: ${it.localizedMessage}" }
     }
@@ -3015,7 +3015,7 @@ private fun GroupManagementAdminPanel() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(displayName, color = Color.LightGray, fontSize = 13.sp, modifier = Modifier.weight(1f))
                 TextButton(onClick = {
-                    db.collection("group_managers").document(manager).delete().addOnSuccessListener { managers = managers - manager; status = "${displayName} adlı istifadəçinin adminliyi ləğv edildi." }
+                    db.collection("group_managers_v2").document(manager).delete().addOnSuccessListener { managers = managers - manager; status = "${displayName} adlı istifadəçinin adminliyi ləğv edildi." }
                 }) { Text("LƏĞV ET", color = Color(0xFFFF7777)) }
             }
         }
@@ -3068,7 +3068,7 @@ private fun GroupManagementAdminPanel() {
                     TextButton(onClick = {
                         val user = selectedUser
                         if (user != null && user.first != ADMIN_UID) {
-                            db.collection("group_managers").document(user.first)
+                            db.collection("group_managers_v2").document(user.first)
                                 .set(mapOf(
                                     "uid" to user.first,
                                     "nickname" to user.second,
@@ -3099,7 +3099,7 @@ private fun GroupManagementAdminPanel() {
             OutlinedTextField(exceptionUid, { exceptionUid = it }, modifier = Modifier.fillMaxWidth(), label = { Text("İstifadəçinin UID-si") })
             Button(onClick = {
                 val clean = exceptionUid.trim()
-                if (clean.isNotBlank()) db.collection("group_exceptions").document(clean)
+                if (clean.isNotBlank()) db.collection("group_exceptions_v2").document(clean)
                     .set(mapOf("uid" to clean, "created_at" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { showException = false; exceptionUid = ""; status = "İstisna əlavə edildi." }
             }, modifier = Modifier.fillMaxWidth()) { Text("ƏLAVƏ ET") }
@@ -3109,7 +3109,7 @@ private fun GroupManagementAdminPanel() {
         if (editingRules) {
             OutlinedTextField(rulesDraft, { rulesDraft = it }, modifier = Modifier.fillMaxWidth(), minLines = 4, label = { Text("Qrup qaydaları") })
             Button(onClick = {
-                db.collection("group_settings").document("rules").set(mapOf("text" to rulesDraft, "updated_at" to FieldValue.serverTimestamp()))
+                db.collection("group_settings_v2").document("rules").set(mapOf("text" to rulesDraft, "updated_at" to FieldValue.serverTimestamp()))
                     .addOnSuccessListener { rules = rulesDraft; editingRules = false; status = "Qaydalar yadda saxlandı." }
                     .addOnFailureListener { status = "Qaydalar saxlanmadı: ${it.localizedMessage}" }
             }, modifier = Modifier.fillMaxWidth()) { Text("QAYDALARI YADDA SAXLA") }
@@ -3121,7 +3121,7 @@ private fun GroupManagementAdminPanel() {
         if (showClearConfirm) {
             AlertDialog(onDismissRequest = { showClearConfirm = false }, title = { Text("Bütün mesajlar silinsin?") }, text = { Text("Bu əməliyyat geri qaytarılmır.") },
                 confirmButton = { TextButton(onClick = {
-                    db.collection("group_messages").get().addOnSuccessListener { snap ->
+                    db.collection("group_messages_v2").get().addOnSuccessListener { snap ->
                         val chunks = snap.documents.chunked(400)
                         fun deleteChunk(index: Int) {
                             if (index >= chunks.size) { showClearConfirm = false; status = "Qrup mesajları silindi."; return }
@@ -3504,7 +3504,7 @@ fun TexnoTelekomApp(
                     if (user != null && groupNickname.trim().length >= 2) {
                         val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to groupNickname.trim().take(24), "text" to "", "image_url" to url, "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
                         replyToMessage?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { if (it.imageUrl.isNotBlank()) "📷 Şəkil" else "🎙 Səs mesajı" }.take(180) }
-                        db.collection("group_messages").add(data).addOnSuccessListener { groupMediaBusy = false; groupAuthError = "" }.addOnFailureListener { groupMediaBusy = false; groupAuthError = "Şəkil göndərilmədi: ${it.localizedMessage}" }
+                        db.collection("group_messages_v2").add(data).addOnSuccessListener { groupMediaBusy = false; groupAuthError = "" }.addOnFailureListener { groupMediaBusy = false; groupAuthError = "Şəkil göndərilmədi: ${it.localizedMessage}" }
                     } else { groupMediaBusy = false; groupAuthError = "Əvvəlcə qrup adınızı yazın." }
                 }.onFailure { groupMediaBusy = false; groupAuthError = "Şəkil yüklənmədi: ${it.localizedMessage}" }
             }
@@ -7079,7 +7079,7 @@ private fun ModerationAdminPanel() {
                 blockedAccounts = snap.documents.map { d ->
                     ModerationEntry(d.id, d.getString("nickname").orEmpty(), d.getString("reason").orEmpty())
                 }
-                db.collection("group_removed_users").get()
+                db.collection("group_removed_users_v2").get()
                     .addOnSuccessListener { groupSnap ->
                         removedGroupUsers = groupSnap.documents.map { d ->
                             ModerationEntry(d.id, d.getString("nickname").orEmpty(), d.getString("reason").orEmpty())
@@ -7098,7 +7098,7 @@ private fun ModerationAdminPanel() {
             return
         }
         loading = true
-        db.collection("group_messages").whereEqualTo("nickname", targetName).get()
+        db.collection("group_messages_v2").whereEqualTo("nickname", targetName).get()
             .addOnSuccessListener { snap ->
                 val matches = snap.documents.map { it.getString("uid").orEmpty() }
                     .filter { it.isNotBlank() && it != ADMIN_UID }.distinct()
@@ -7164,7 +7164,7 @@ private fun ModerationAdminPanel() {
                 Button(onClick = {
                     findUidByNickname(groupName) { target ->
                         if (target == uid) status = "Özünüzü qrupdan qova bilməzsiniz."
-                        else db.collection("group_removed_users").document(target).set(mapOf(
+                        else db.collection("group_removed_users_v2").document(target).set(mapOf(
                             "uid" to target, "nickname" to groupName.trim(),
                             "reason" to groupReason.trim().ifBlank { "Qrup qaydalarının pozulması" },
                             "removed_at" to FieldValue.serverTimestamp()
@@ -7181,7 +7181,7 @@ private fun ModerationAdminPanel() {
                         Text(item.nickname.ifBlank { "İstifadəçi" }, color = Color.White, fontWeight = FontWeight.Bold)
                         Text("Səbəb: ${item.reason}", color = Color(0xFFFFD36A), fontSize = 12.sp)
                         OutlinedButton(onClick = {
-                            db.collection("group_removed_users").document(item.uid).delete()
+                            db.collection("group_removed_users_v2").document(item.uid).delete()
                                 .addOnSuccessListener { status = "İstifadəçinin qrupa girişi bərpa edildi."; refresh() }
                                 .addOnFailureListener { status = "Qrupa qaytarmaq olmadı: ${it.localizedMessage}" }
                         }, modifier = Modifier.fillMaxWidth()) { Text("QRUPA QAYTAR") }
