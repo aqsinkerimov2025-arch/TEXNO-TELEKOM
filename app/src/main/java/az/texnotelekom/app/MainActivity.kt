@@ -2491,8 +2491,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
                         if (q.isBlank()) status = "Axtarış sözü daxil edin."
                         else if (found >= 0) {
                             val reversedIndex = messages.size - 1 - found
-                            scope.launch { messageListState.animateScrollToItem(reversedIndex.coerceAtLeast(0)) }
-                            status = "Uyğun mesaj tapıldı."
+                            status = "Uyğun mesaj tapıldı (siyahıda ${reversedIndex + 1}-ci mövqe)."
                         } else status = "Uyğun mesaj tapılmadı."
                     }) { Text("AXTAR") }
                 },
