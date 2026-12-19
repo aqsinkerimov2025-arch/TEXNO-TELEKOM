@@ -227,6 +227,15 @@ service cloud.firestore {
         && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
     }
 
+    // Fresh support group v2 namespace; legacy group data is retained but no longer displayed.
+    match /group_removed_users_v2/{userId}
+    match /group_settings_v2/{settingId}
+    match /group_managers_v2/{managerUid}
+    match /group_exceptions_v2/{exceptionUid}
+    match /group_user_blocks_v2/{blockerUid}
+    match /group_presence_v2/{memberUid}
+    match /group_messages_v2/{messageId}
+
     match /statuses/{statusId} {
       // The app filters expired statuses with expires_at in its query and UI.
       // Firestore cannot prove a client-side Timestamp.now() filter is later than request.time.
