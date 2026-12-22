@@ -138,57 +138,6 @@ service cloud.firestore {
       allow list: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
       allow create, update, delete: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
     }
-    match /group_removed_users/{userId} {
-      allow get: if request.auth != null && (request.auth.uid == userId || request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3");
-      allow list: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
-      allow create, update, delete: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
-    }
-    // Group configuration and management collections.
-    match /group_settings/{settingId} {
-      allow read: if request.auth != null;
-      allow create, update, delete: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
-    }
-    match /group_managers/{managerUid} {
-      allow get: if request.auth != null;
-      allow list: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
-      allow create, update, delete: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
-    }
-    match /group_exceptions/{exceptionUid} {
-      allow read, create, update, delete: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
-    }
-    match /group_user_blocks/{blockerUid} {
-      allow read, create, update, delete: if request.auth != null && request.auth.uid == blockerUid;
-    }    // Each signed-in user can manage only their own following list.
-    match /group_follows/{followerUid}/following/{followedUid} {
-      allow read: if request.auth != null && request.auth.uid == followerUid;
-      allow create, update: if request.auth != null
-        && request.auth.uid == followerUid
-        && followerUid != followedUid
-        && request.resource.data.keys().hasOnly(["follower_uid", "followed_uid", "followed_nickname", "created_at"])
-        && request.resource.data.follower_uid == request.auth.uid
-        && request.resource.data.followed_uid == followedUid
-        && request.resource.data.followed_nickname is string
-        && request.resource.data.followed_nickname.size() > 0
-        && request.resource.data.followed_nickname.size() <= 50
-        && request.resource.data.created_at is timestamp;
-      allow delete: if request.auth != null && request.auth.uid == followerUid;
-    }
-    match /group_presence/{memberUid} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null && request.auth.uid == memberUid
-        && request.resource.data.keys().hasOnly([
-          "uid", "nickname", "online", "last_seen", "profile_photo_url", "updated_at"
-        ])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.nickname is string && request.resource.data.nickname.size() <= 24
-        && request.resource.data.online is bool && request.resource.data.last_seen is timestamp
-        && (!("profile_photo_url" in request.resource.data)
-          || (request.resource.data.profile_photo_url is string
-            && request.resource.data.profile_photo_url.size() <= 2048))
-        && (!("updated_at" in request.resource.data)
-          || request.resource.data.updated_at is timestamp);
-      allow delete: if request.auth != null && request.auth.uid == memberUid;
-    }
     match /admin_program_archive/{programId} {
       allow read, create, update, delete: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
     }
@@ -197,35 +146,6 @@ service cloud.firestore {
       allow create, update, delete: if request.auth != null && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
     }
 
-    match /group_messages/{messageId} {
-      allow read: if request.auth != null
-        && !exists(/databases/$(database)/documents/blocked_accounts/$(request.auth.uid))
-        && !exists(/databases/$(database)/documents/group_removed_users/$(request.auth.uid));
-      allow create: if request.auth != null
-        && !exists(/databases/$(database)/documents/blocked_accounts/$(request.auth.uid))
-        && !exists(/databases/$(database)/documents/group_removed_users/$(request.auth.uid))
-        && request.resource.data.keys().hasOnly(["uid", "nickname", "text", "image_url", "video_url", "audio_url", "created_at", "reply_to_id", "reply_to_nickname", "reply_to_text"])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.nickname is string
-        && request.resource.data.nickname.size() >= 2
-        && request.resource.data.nickname.size() <= 24
-        && request.resource.data.text is string
-        && request.resource.data.text.size() <= 1000
-        && (request.resource.data.text.size() > 0
-          || (request.resource.data.image_url is string && request.resource.data.image_url.size() > 0)
-          || (request.resource.data.video_url is string && request.resource.data.video_url.size() > 0)
-          || (request.resource.data.audio_url is string && request.resource.data.audio_url.size() > 0))
-        && (!("image_url" in request.resource.data) || (request.resource.data.image_url is string && request.resource.data.image_url.size() <= 2000))
-        && (!("video_url" in request.resource.data) || (request.resource.data.video_url is string && request.resource.data.video_url.size() <= 2000))
-        && (!("audio_url" in request.resource.data) || (request.resource.data.audio_url is string && request.resource.data.audio_url.size() <= 2000))
-        && (!("reply_to_id" in request.resource.data) || (request.resource.data.reply_to_id is string && request.resource.data.reply_to_id.size() <= 128))
-        && (!("reply_to_nickname" in request.resource.data) || (request.resource.data.reply_to_nickname is string && request.resource.data.reply_to_nickname.size() <= 24))
-        && (!("reply_to_text" in request.resource.data) || (request.resource.data.reply_to_text is string && request.resource.data.reply_to_text.size() <= 180))
-        && request.resource.data.created_at is timestamp;
-      allow update: if false;
-      allow delete: if request.auth != null
-        && request.auth.uid == "FflCErahavNIb8ZXsvHIyrxZYZH3";
-    }
 
     match /statuses/{statusId} {
       // The app filters expired statuses with expires_at in its query and UI.
@@ -329,4 +249,3 @@ service cloud.firestore {
     }
   }
 }
-// Re-deploy current group access rules to the texno-telekom Firebase project.
