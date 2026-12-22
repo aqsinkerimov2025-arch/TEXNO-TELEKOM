@@ -1786,7 +1786,7 @@ private fun StatusScreen(onBack: () -> Unit) {
         onDispose { auth.removeAuthStateListener(authListener) }
     }
     DisposableEffect(uid) {
-        // Statuses are independent from the removed support group.
+        // Statuses load independently.
         val listener = db.collection("statuses").addSnapshotListener { snap, error ->
             if (error != null) note = "Statuslar yüklənmədi: " + error.localizedMessage
             else if (snap != null) statuses = snap.documents.mapNotNull { d ->
@@ -1978,6 +1978,11 @@ fun TexnoTelekomApp(
 ) {
     val context = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
+    LaunchedEffect(Unit) {
+        listOf("texno_group_chat", "texno_group_profile", "texno_group_chat_v2").forEach { preferenceName ->
+            context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE).edit().clear().apply()
+        }
+    }
     var profileNickname by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser?.displayName?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi") }
     var authReady by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser != null) }
     var feedbackRecordingError by remember { mutableStateOf("") }
