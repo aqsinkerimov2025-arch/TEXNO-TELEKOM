@@ -294,7 +294,7 @@ private fun uploadPhoneImage(context: Context, uri: Uri, callback: (Result<Strin
 
 
 
-private fun uploadGroupVideo(context: Context, uri: Uri, callback: (Result<String>) -> Unit) {
+private fun uploadVideo(context: Context, uri: Uri, callback: (Result<String>) -> Unit) {
     Thread {
         var connection: HttpURLConnection? = null
         try {
@@ -310,7 +310,7 @@ private fun uploadGroupVideo(context: Context, uri: Uri, callback: (Result<Strin
             }
             connection.outputStream.use { output ->
                 output.write("--$boundary\r\nContent-Disposition: form-data; name=\"upload_preset\"\r\n\r\n$CLOUDINARY_PRESET\r\n".toByteArray(Charsets.UTF_8))
-                output.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"texno-group-video\"\r\nContent-Type: $mime\r\n\r\n".toByteArray(Charsets.UTF_8))
+                output.write("--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"texno-video\"\r\nContent-Type: $mime\r\n\r\n".toByteArray(Charsets.UTF_8))
                 val input = context.contentResolver.openInputStream(uri) ?: throw Exception("Video faylı oxunmadı.")
                 input.use { stream ->
                     val buffer = ByteArray(65536)
@@ -355,7 +355,7 @@ private fun fitVideoTexture(textureView: TextureView, videoWidth: Int, videoHeig
 }
 
 @Composable
-private fun GroupVideoPlayer(url: String) {
+private fun VideoPlayer(url: String) {
     val context = LocalContext.current
     var showFullscreen by remember(url) { mutableStateOf(false) }
     var isPlaying by remember(url) { mutableStateOf(false) }
@@ -717,10 +717,10 @@ private fun uploadStickerMedia(context: Context, uri: Uri, callback: (Result<Sti
 
  
 @Suppress("DEPRECATION")
-private fun createGroupVoiceRecorder(context: Context): MediaRecorder =
+private fun createVoiceRecorder(context: Context): MediaRecorder =
     if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()
 
-private fun uploadGroupAudio(file: File, callback: (Result<String>) -> Unit) {
+private fun uploadVoiceAudio(file: File, callback: (Result<String>) -> Unit) {
     Thread {
         try {
             val boundary = "----TexnoAudio" + UUID.randomUUID().toString().replace("-", "")
@@ -844,7 +844,7 @@ private fun StickerPreview(url: String, mimeType: String, modifier: Modifier = M
 }
 
 @Composable
-private fun GroupVoiceMessagePlayer(url: String, sentAt: Long) {
+private fun VoiceMessagePlayer(url: String, sentAt: Long) {
     val context = LocalContext.current
     val player = remember(url) {
         androidx.media3.exoplayer.ExoPlayer.Builder(context).build().apply {
@@ -1008,7 +1008,6 @@ data class ChannelPost(
 data class PhoneInfo(val id: String, val title: String, val body: String, val imageUrl: String, val stickerUrl: String, val stickerMime: String, val createdAt: Long = 0L)
 data class ChannelMessage(val id: String, val title: String, val body: String, val imageUrl: String, val createdAt: Long)
 data class TexnoStatus(val id: String, val uid: String, val nickname: String, val type: String, val text: String, val mediaUrl: String, val background: String, val createdAt: Long, val expiresAt: Long)
-data class GroupChatMessage(val id: String, val uid: String, val nickname: String, val text: String, val imageUrl: String, val audioUrl: String, val videoUrl: String = "", val createdAt: Long, val replyToId: String = "", val replyToNickname: String = "", val replyToText: String = "")
 
 
 private data class ProgramReview(
@@ -1050,17 +1049,14 @@ private fun ProgramReviewsSection(programId: String, programName: String) {
                 val reviewText = draft.trim()
                 if (reviewText.isBlank() || sending) return@Button
                 sending = true
-                db.collection("group_presence").document(user.uid).get().addOnSuccessListener { profile ->
-                    val nickname = profile.getString("nickname")?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi"
-                    db.collection("program_reviews").add(hashMapOf("program_id" to programId, "program_name" to programName, "uid" to user.uid, "nickname" to nickname, "text" to reviewText, "admin_read" to false, "created_at" to FieldValue.serverTimestamp()))
-                        .addOnSuccessListener { reviewDocument ->
-                            // In-app inbox only; no phone push notification.
-                            draft = ""
-                            status = "Rəyin yayımlandı."
-                            sending = false
-                        }
-                        .addOnFailureListener { status = "Rəy göndərilmədi. Rəy yazmaq hüququnuz məhdudlaşdırılmış ola bilər."; sending = false }
-                }.addOnFailureListener { status = "Qrup istifadəçi adı alınmadı: ${it.localizedMessage}"; sending = false }
+                val nickname = user.displayName?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi"
+                db.collection("program_reviews").add(hashMapOf("program_id" to programId, "program_name" to programName, "uid" to user.uid, "nickname" to nickname, "text" to reviewText, "admin_read" to false, "created_at" to FieldValue.serverTimestamp()))
+                    .addOnSuccessListener {
+                        draft = ""
+                        status = "Rəyin yayımlandı."
+                        sending = false
+                    }
+                    .addOnFailureListener { status = "Rəy göndərilmədi. Rəy yazmaq hüququnuz məhdudlaşdırılmış ola bilər."; sending = false }
             }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth()) { Text(if (sending) "GÖNDƏRİLİR..." else "RƏYİ GÖNDƏR") }
         }
         if (reviews.isEmpty()) Text("Bu proqram üçün hələ rəy yazılmayıb. İlk rəyi sən yaz!", color = Color(0xFF9FB0CC), fontSize = 12.sp)
@@ -1423,16 +1419,13 @@ private fun PhoneInfoReviewsSection(infoId: String, infoTitle: String) {
                 val textValue = draft.trim()
                 if (textValue.isBlank() || sending) return@Button
                 sending = true
-                db.collection("group_presence").document(user.uid).get().addOnSuccessListener { profile ->
-                    val nickname = profile.getString("nickname")?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi"
-                    db.collection("phone_info_reviews").add(hashMapOf(
-                        "info_id" to infoId, "info_title" to infoTitle, "uid" to user.uid,
-                        "nickname" to nickname, "text" to textValue, "admin_read" to false, "created_at" to FieldValue.serverTimestamp()
-                    )).addOnSuccessListener { reviewDoc ->
-                        // In-app inbox only; no phone push notification.
-                        draft = ""; status = "Rəyin yayımlandı."; sending = false
-                    }.addOnFailureListener { status = "Rəy göndərilmədi: ${it.localizedMessage}"; sending = false }
-                }.addOnFailureListener { status = "Qrup adı alınmadı: ${it.localizedMessage}"; sending = false }
+                val nickname = user.displayName?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi"
+                db.collection("phone_info_reviews").add(hashMapOf(
+                    "info_id" to infoId, "info_title" to infoTitle, "uid" to user.uid,
+                    "nickname" to nickname, "text" to textValue, "admin_read" to false, "created_at" to FieldValue.serverTimestamp()
+                )).addOnSuccessListener {
+                    draft = ""; status = "Rəyin yayımlandı."; sending = false
+                }.addOnFailureListener { status = "Rəy göndərilmədi: ${it.localizedMessage}"; sending = false }
             }, enabled = draft.isNotBlank() && !sending, modifier = Modifier.fillMaxWidth()) {
                 Text(if (sending) "GÖNDƏRİLİR..." else "RƏYİ GÖNDƏR")
             }
@@ -1610,25 +1603,6 @@ private fun ProgramIcon(value: String, description: String, size: Int) {
     }
 }
 
-@Composable
-private fun SupportBadgeLogo(
-    size: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null
-) {
-    Box(
-        modifier = modifier.size(size).clip(CircleShape).then(
-            if (onClick != null) Modifier.clickable { onClick() } else Modifier
-        )
-    ) {
-        Image(
-            painter = painterResource(R.drawable.texno_support_badge_clean),
-            contentDescription = "TEXNO DƏSTƏK QRUPU",
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
-    }
-}
 
 class MainActivity : FragmentActivity() {
     private val notificationTarget = mutableStateOf<Pair<String, String>?>(null)
@@ -1733,1413 +1707,6 @@ class MainActivity : FragmentActivity() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenBubbleAdmin: () -> Unit, onNicknameChanged: (String) -> Unit) {
-    val context = LocalContext.current
-    val db = remember { FirebaseFirestore.getInstance() }
-    val auth = FirebaseAuth.getInstance()
-    var accountUid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
-    DisposableEffect(auth) {
-        val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            accountUid = firebaseAuth.currentUser?.uid.orEmpty()
-        }
-        auth.addAuthStateListener(authListener)
-        onDispose { auth.removeAuthStateListener(authListener) }
-    }
-    val nicknamePrefKey = if (accountUid.isBlank()) "nickname_guest" else "nickname_$accountUid"
-    val prefs = remember(accountUid) { context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE) }
-    var nickname by remember(accountUid) { mutableStateOf(prefs.getString(nicknamePrefKey, "") ?: "") }
-    var nameConfirmed by remember(accountUid) { mutableStateOf(nickname.trim().length >= 2) }
-    var draft by remember { mutableStateOf("") }
-    var showEmojiPicker by remember { mutableStateOf(false) }
-    var reply by remember { mutableStateOf<GroupChatMessage?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var recording by remember { mutableStateOf(false) }
-    var recordingPaused by remember { mutableStateOf(false) }
-    var recordingSeconds by remember { mutableIntStateOf(0) }
-    var recordingStartMs by remember { mutableLongStateOf(0L) }
-    var recordingPausedMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(recording, recordingPaused) {
-        while (recording && !recordingPaused) {
-            recordingSeconds = ((SystemClock.elapsedRealtime() - recordingStartMs) / 1000L).toInt()
-            delay(250)
-        }
-    }
-    var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
-    var voiceFile by remember { mutableStateOf<File?>(null) }
-    val liveWaveform = remember { mutableStateListOf<Int>() }
-    LaunchedEffect(recording, recordingPaused) {
-        while (recording && !recordingPaused) {
-            val amplitude = try { recorder?.maxAmplitude ?: 0 } catch (_: Exception) { 0 }
-            val level = kotlin.math.sqrt((amplitude.coerceIn(0, 32767) / 32767f).toDouble()).toFloat()
-            liveWaveform.add((4 + level * 27).toInt())
-            if (liveWaveform.size > 34) liveWaveform.removeAt(0)
-            delay(90)
-        }
-    }
-    var status by remember { mutableStateOf("") }
-    var groupAuthInProgress by remember { mutableStateOf(false) }
-    var pendingGroupUserCallbacks by remember {
-        mutableStateOf<List<(com.google.firebase.auth.FirebaseUser) -> Unit>>(emptyList())
-    }
-    fun withGroupUser(onReady: (com.google.firebase.auth.FirebaseUser) -> Unit) {
-        val existingUser = auth.currentUser
-        if (existingUser != null) {
-            accountUid = existingUser.uid
-            onReady(existingUser)
-            return
-        }
-        pendingGroupUserCallbacks = pendingGroupUserCallbacks + onReady
-        if (groupAuthInProgress) return
-        groupAuthInProgress = true
-        status = "Qrupa giriş hazırlanır..."
-        auth.signInAnonymously()
-            .addOnSuccessListener { result ->
-                groupAuthInProgress = false
-                val signedInUser = result.user ?: auth.currentUser
-                if (signedInUser == null) {
-                    busy = false
-                    pendingGroupUserCallbacks = emptyList()
-                    status = "Firebase hesabı yaradılmadı. Bir az sonra yenidən cəhd edin."
-                } else {
-                    accountUid = signedInUser.uid
-                    status = ""
-                    val callbacks = pendingGroupUserCallbacks
-                    pendingGroupUserCallbacks = emptyList()
-                    callbacks.forEach { callback -> callback(signedInUser) }
-                }
-            }
-            .addOnFailureListener { error ->
-                groupAuthInProgress = false
-                busy = false
-                pendingGroupUserCallbacks = emptyList()
-                status = "Qrupa giriş alınmadı: ${error.localizedMessage ?: "Firebase autentifikasiya xətası"}"
-            }
-    }
-    LaunchedEffect(Unit) {
-        if (auth.currentUser == null) {
-            withGroupUser { /* Firebase identity is ready; message loading follows accountUid. */ }
-        }
-    }
-    val messages = remember { mutableStateListOf<GroupChatMessage>() }
-    val messageListState = rememberLazyListState()
-    var messagesLoaded by remember { mutableStateOf(false) }
-    var initialMessagesPositioned by remember { mutableStateOf(false) }
-    var groupMembers by remember { mutableStateOf<List<Triple<String, String, Boolean>>>(emptyList()) }
-    var showMembersDialog by remember { mutableStateOf(false) }
-    var selectedGroupMemberProfile by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
-    var groupMemberPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var profilePhotoUploading by remember { mutableStateOf(false) }
-    var showGroupOptions by remember { mutableStateOf(false) }
-    var showBlockedUsersDialog by remember { mutableStateOf(false) }
-    var blockedGroupUids by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var allGroupMessages by remember { mutableStateOf<List<GroupChatMessage>>(emptyList()) }
-    val currentUid = accountUid
-    val profilePhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null && currentUid.isNotBlank() && !profilePhotoUploading) {
-            profilePhotoUploading = true
-            status = "Profil şəkli yüklənir..."
-            uploadPhoneImage(context, uri) { result ->
-                result.onSuccess { photoUrl ->
-                    db.collection("group_presence").document(currentUid)
-                        .set(mapOf("profile_photo_url" to photoUrl, "updated_at" to FieldValue.serverTimestamp()), SetOptions.merge())
-                        .addOnSuccessListener {
-                            profilePhotoUploading = false
-                            status = "Profil şəkli yeniləndi."
-                        }
-                        .addOnFailureListener {
-                            profilePhotoUploading = false
-                            status = "Şəkil profilə yazılmadı: ${it.localizedMessage}"
-                        }
-                }.onFailure {
-                    profilePhotoUploading = false
-                    status = "Şəkil yüklənmədi: ${it.localizedMessage}"
-                }
-            }
-        }
-    }
-    val isOwner = auth.currentUser?.uid == ADMIN_UID
-    var removedFromGroup by remember { mutableStateOf(false) }
-    var groupRemovalReason by remember { mutableStateOf("") }
-    DisposableEffect(currentUid) {
-        if (currentUid.isBlank()) onDispose { }
-        else {
-            val removalListener = db.collection("group_removed_users").document(currentUid)
-                .addSnapshotListener { doc, error ->
-                    if (error == null) {
-                        removedFromGroup = doc?.exists() == true
-                        groupRemovalReason = if (doc?.exists() == true) doc.getString("reason").orEmpty() else ""
-                    }
-                }
-            onDispose { removalListener.remove() }
-        }
-    }
-
-    DisposableEffect(currentUid) {
-        if (currentUid.isBlank()) {
-            onDispose { }
-        } else {
-            val blockListener = db.collection("group_user_blocks").document(currentUid)
-                .addSnapshotListener { doc, error ->
-                    if (error == null) {
-                        blockedGroupUids = (doc?.get("blocked_uids") as? List<*>)
-                            ?.filterIsInstance<String>()?.toSet() ?: emptySet()
-                    }
-                }
-            onDispose { blockListener.remove() }
-        }
-    }
-    LaunchedEffect(allGroupMessages, blockedGroupUids) {
-        messages.clear()
-        messages.addAll(allGroupMessages.filter { it.uid !in blockedGroupUids })
-    }
-    fun setGroupUserBlocked(uid: String, blocked: Boolean) {
-        if (uid.isBlank() || uid == currentUid || currentUid.isBlank()) return
-        val ref = db.collection("group_user_blocks").document(currentUid)
-        val update = if (blocked) FieldValue.arrayUnion(uid) else FieldValue.arrayRemove(uid)
-        ref.set(
-            mapOf("blocked_uids" to update, "updated_at" to FieldValue.serverTimestamp()),
-            SetOptions.merge()
-        ).addOnFailureListener {
-            status = if (blocked) "İstifadəçi bloklanmadı: ${it.localizedMessage}"
-                else "Blok ləğv edilmədi: ${it.localizedMessage}"
-        }
-    }
-    var isGroupAdmin by remember { mutableStateOf(isOwner) }
-    var groupManagerUids by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(auth.currentUser?.uid) {
-        val uid = auth.currentUser?.uid ?: return@LaunchedEffect
-        if (uid == ADMIN_UID) {
-            isGroupAdmin = true
-        } else {
-            db.collection("group_managers").document(uid).get()
-                .addOnSuccessListener { isGroupAdmin = it.exists() }
-                .addOnFailureListener { isGroupAdmin = false }
-        }
-    }
-    var showManagementPanel by remember { mutableStateOf(false) }
-    var bubbleStyle by remember { mutableStateOf("default") }
-    DisposableEffect(accountUid) {
-        if (accountUid.isBlank()) {
-            onDispose { }
-        } else {
-            val registration = db.collection("group_settings").document("bubble_style")
-                .addSnapshotListener { doc, error ->
-                    if (error == null && doc != null && doc.exists()) {
-                        bubbleStyle = doc.getString("style") ?: "default"
-                    }
-                }
-            onDispose { registration.remove() }
-        }
-    }
-
-    var groupSubtitle by remember { mutableStateOf("Ümumi söhbət") }
-    var groupSubtitleDraft by remember { mutableStateOf("") }
-    var editingGroupSubtitle by remember { mutableStateOf(false) }
-    var groupSubtitleSaving by remember { mutableStateOf(false) }
-    var showDeleteAllConfirm by remember { mutableStateOf(false) }
-    var managementBusy by remember { mutableStateOf(false) }
-    var antiSpamEnabled by remember { mutableStateOf(false) }
-    var allowMedia by remember { mutableStateOf(true) }
-    var allowAddUsers by remember { mutableStateOf(true) }
-    var allowPinMessages by remember { mutableStateOf(false) }
-    var allowEditOwnTags by remember { mutableStateOf(false) }
-    var allowChangeGroupInfo by remember { mutableStateOf(false) }
-    var starsEnabled by remember { mutableStateOf(false) }
-    var slowModeSeconds by remember { mutableIntStateOf(0) }
-    var managerUidDraft by remember { mutableStateOf("") }
-    var showAddManagerDialog by remember { mutableStateOf(false) }
-    var exceptionUidDraft by remember { mutableStateOf("") }
-    var showExceptionDialog by remember { mutableStateOf(false) }
-    var removedUsersCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(accountUid) {
-        if (accountUid.isBlank()) return@LaunchedEffect
-        db.collection("group_settings").document("group_subtitle").get()
-            .addOnSuccessListener { doc ->
-                groupSubtitle = doc.getString("text") ?: "Ümumi söhbət"
-            }
-    }
-    fun saveGroupSubtitle(value: String) {
-        if (!isGroupAdmin || groupSubtitleSaving) return
-        groupSubtitleSaving = true
-        val cleanValue = value.trim()
-        db.collection("group_settings").document("group_subtitle")
-            .set(mapOf("text" to cleanValue, "updated_at" to FieldValue.serverTimestamp()))
-            .addOnSuccessListener {
-                groupSubtitle = cleanValue
-                groupSubtitleDraft = cleanValue
-                editingGroupSubtitle = false
-                groupSubtitleSaving = false
-                status = if (cleanValue.isBlank()) "Qrupun alt yazısı silindi." else "Qrupun alt yazısı yeniləndi."
-            }
-            .addOnFailureListener {
-                groupSubtitleSaving = false
-                status = "Alt yazı yadda saxlanmadı: ${it.localizedMessage}"
-            }
-    }
-    LaunchedEffect(isGroupAdmin) {
-        if (!isGroupAdmin) return@LaunchedEffect
-        db.collection("group_settings").document("admin_controls").get()
-            .addOnSuccessListener { doc ->
-                antiSpamEnabled = doc.getBoolean("anti_spam") ?: false
-                allowMedia = doc.getBoolean("allow_media") ?: true
-                allowAddUsers = doc.getBoolean("allow_add_users") ?: true
-                allowPinMessages = doc.getBoolean("allow_pin_messages") ?: false
-                allowEditOwnTags = doc.getBoolean("allow_edit_own_tags") ?: false
-                allowChangeGroupInfo = doc.getBoolean("allow_change_group_info") ?: false
-                starsEnabled = doc.getBoolean("stars_enabled") ?: false
-                slowModeSeconds = (doc.getLong("slow_mode_seconds") ?: 0L).toInt()
-            }
-        db.collection("group_removed_users").get()
-            .addOnSuccessListener { removedUsersCount = it.size() }
-        db.collection("group_managers").get()
-            .addOnSuccessListener { snap -> groupManagerUids = snap.documents.map { it.id }.filter { it != ADMIN_UID } }
-    }
-    fun saveAdminControl(field: String, value: Any) {
-        if (!isGroupAdmin) return
-        db.collection("group_settings").document("admin_controls")
-            .set(mapOf(field to value, "updated_at" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
-            .addOnFailureListener { status = "Parametr yadda saxlanmadı: ${it.localizedMessage}" }
-    }
-    fun addGroupManager(uid: String) {
-        val cleanUid = uid.trim()
-        if (!isGroupAdmin || cleanUid.isBlank() || cleanUid == ADMIN_UID) return
-        db.collection("group_managers").document(cleanUid)
-            .set(mapOf("uid" to cleanUid, "added_at" to FieldValue.serverTimestamp(),
-                "permissions" to mapOf("media" to allowMedia, "add_users" to allowAddUsers,
-                    "pin_messages" to allowPinMessages, "edit_own_tags" to allowEditOwnTags,
-                    "change_group_info" to allowChangeGroupInfo)))
-            .addOnSuccessListener {
-                showAddManagerDialog = false
-                managerUidDraft = ""
-                db.collection("group_managers").get().addOnSuccessListener { snap ->
-                    groupManagerUids = snap.documents.map { it.id }.filter { it != ADMIN_UID }
-                }
-                status = "İstifadəçiyə adminlik verildi."
-            }
-            .addOnFailureListener { status = "Rəhbər əlavə edilmədi: ${it.localizedMessage}" }
-    }
-    fun addGroupException(uid: String) {
-        val cleanUid = uid.trim()
-        if (!isGroupAdmin || cleanUid.isBlank()) return
-        db.collection("group_exceptions").document(cleanUid)
-            .set(mapOf("uid" to cleanUid, "created_at" to FieldValue.serverTimestamp()))
-            .addOnSuccessListener { showExceptionDialog = false; exceptionUidDraft = ""; status = "İstisna əlavə edildi." }
-            .addOnFailureListener { status = "İstisna əlavə edilmədi: ${it.localizedMessage}" }
-    }
-    var showGroupRules by remember { mutableStateOf(!prefs.getBoolean("group_rules_seen_v2", false)) }
-    var groupRules by remember { mutableStateOf("1. Bir-birinizə hörmətlə yanaşın.\\n2. Təhqir və söyüş yazmayın.\\n3. Reklam və spam paylaşmayın.\\n4. Şəxsi məlumatları icazəsiz paylaşmayın.\\n5. Qrupda mövzuya uyğun mesajlar yazın.") }
-    var rulesDraft by remember { mutableStateOf("") }
-    var showRulesEditor by remember { mutableStateOf(false) }
-    var rulesSaving by remember { mutableStateOf(false) }
-    LaunchedEffect(accountUid) {
-        if (accountUid.isBlank()) return@LaunchedEffect
-        db.collection("group_settings").document("rules").get()
-            .addOnSuccessListener { doc ->
-                val saved = doc.getString("text")
-                if (!saved.isNullOrBlank()) groupRules = saved
-            }
-    }
-    fun saveGroupRules() {
-        if (!isGroupAdmin || rulesSaving) return
-        rulesSaving = true
-        db.collection("group_settings").document("rules")
-            .set(mapOf("text" to rulesDraft.trim(), "updated_at" to FieldValue.serverTimestamp()))
-            .addOnSuccessListener {
-                groupRules = rulesDraft.trim()
-                showRulesEditor = false
-                rulesSaving = false
-                status = "Qaydalar yadda saxlanıldı."
-            }
-            .addOnFailureListener {
-                rulesSaving = false
-                status = "Qaydalar yadda saxlanılmadı: ${it.localizedMessage}"
-            }
-    }
-    fun deleteAllGroupMessages() {
-        if (!isGroupAdmin || managementBusy) return
-        managementBusy = true
-        db.collection("group_messages").get()
-            .addOnSuccessListener { snapshot ->
-                val chunks = snapshot.documents.chunked(450)
-                fun deleteChunk(index: Int) {
-                    if (index >= chunks.size) {
-                        managementBusy = false
-                        showDeleteAllConfirm = false
-                        showManagementPanel = false
-                        status = "Bütün qrup mesajları silindi."
-                        return
-                    }
-                    val batch = db.batch()
-                    chunks[index].forEach { batch.delete(it.reference) }
-                    batch.commit()
-                        .addOnSuccessListener { deleteChunk(index + 1) }
-                        .addOnFailureListener {
-                            managementBusy = false
-                            status = "Mesajlar silinmədi: ${it.localizedMessage}"
-                        }
-                }
-                deleteChunk(0)
-            }
-            .addOnFailureListener {
-                managementBusy = false
-                status = "Mesajlar yüklənmədi: ${it.localizedMessage}"
-            }
-    }
-
-    fun uploadAndSendGroupImage(uri: Uri) {
-        if (busy) return
-        busy = true
-        withGroupUser { user ->
-            uploadPhoneImage(context, uri) { result ->
-                result.onSuccess { url ->
-                    val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to url, "video_url" to "", "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
-                    reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "📷 Şəkil" }.take(180) }
-                    db.collection("group_messages").add(data)
-                        .addOnSuccessListener { busy = false; reply = null; status = "" }
-                        .addOnFailureListener { busy = false; status = "Şəkil göndərilmədi: ${it.localizedMessage}" }
-                }.onFailure { busy = false; status = "Şəkil yüklənmədi: ${it.localizedMessage}" }
-            }
-        }
-    }
-    fun uploadAndSendGroupVideo(uri: Uri) {
-        if (busy) return
-        busy = true
-        withGroupUser { user ->
-            uploadGroupVideo(context, uri) { result ->
-                result.onSuccess { url ->
-                    val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to "", "video_url" to url, "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
-                    reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "🎬 Video" }.take(180) }
-                    db.collection("group_messages").add(data)
-                        .addOnSuccessListener { busy = false; reply = null; status = "" }
-                        .addOnFailureListener { busy = false; status = "Video göndərilmədi: ${it.localizedMessage}" }
-                }.onFailure { busy = false; status = "Video yüklənmədi: ${it.localizedMessage}" }
-            }
-        }
-    }
-    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            val mime = context.contentResolver.getType(uri).orEmpty()
-            if (mime.startsWith("video/")) uploadAndSendGroupVideo(uri) else uploadAndSendGroupImage(uri)
-        }
-    }
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
-        if (bitmap != null) {
-            try {
-                val values = ContentValues().apply {
-                    put(MediaStore.Images.Media.DISPLAY_NAME, "texno_group_${System.currentTimeMillis()}.jpg")
-                    put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/TexnoTelekom")
-                }
-                val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                    ?: throw Exception("Şəkil yadda saxlanılmadı.")
-                context.contentResolver.openOutputStream(uri)?.use { output ->
-                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)) throw Exception("Şəkil hazırlanmadı.")
-                } ?: throw Exception("Şəkil yadda saxlanılmadı.")
-                uploadAndSendGroupImage(uri)
-            } catch (e: Exception) { status = "Kamera xətası: ${e.localizedMessage}" }
-        }
-    }
-    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            try {
-                val file = File(context.cacheDir, "group_voice_${System.currentTimeMillis()}.m4a")
-                val rec = createGroupVoiceRecorder(context)
-                rec.setAudioSource(MediaRecorder.AudioSource.MIC)
-                rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                rec.setAudioEncodingBitRate(96000)
-                rec.setAudioSamplingRate(44100)
-                rec.setOutputFile(file.absolutePath)
-                rec.prepare(); rec.start()
-                voiceFile = file; recorder = rec; liveWaveform.clear(); recordingSeconds = 0; recordingPausedMs = 0L; recordingStartMs = SystemClock.elapsedRealtime(); recordingPaused = false; recording = true; status = ""
-            } catch (e: Exception) { status = "Səs yazısı başlatılmadı: ${e.localizedMessage}" }
-        } else status = "Səs yazmaq üçün mikrofon icazəsi lazımdır."
-    }
-    LaunchedEffect(messagesLoaded, messages.lastOrNull()?.id, nameConfirmed, showGroupRules) {
-        if (messagesLoaded && nameConfirmed && !showGroupRules && messages.isNotEmpty()) {
-            if (!initialMessagesPositioned) {
-                messageListState.scrollToItem(0)
-                initialMessagesPositioned = true
-            } else {
-                messageListState.animateScrollToItem(0)
-            }
-        }
-    }
-
-    DisposableEffect(nameConfirmed, nickname, auth.currentUser?.uid) {
-        val currentUser = auth.currentUser
-        if (!nameConfirmed || currentUser == null || nickname.trim().length < 2) {
-            onDispose { }
-        } else {
-            val presenceRef = db.collection("group_presence").document(currentUser.uid)
-            presenceRef.set(
-                mapOf(
-                    "uid" to currentUser.uid,
-                    "nickname" to nickname.trim().take(24),
-                    "online" to true,
-                    "last_seen" to FieldValue.serverTimestamp()
-                ),
-                com.google.firebase.firestore.SetOptions.merge()
-            )
-            val presenceListener = db.collection("group_presence")
-                .addSnapshotListener { snapshot, error ->
-                    if (error == null && snapshot != null) {
-                        groupMemberPhotos = snapshot.documents.associate { doc ->
-                            (doc.getString("uid") ?: doc.id) to doc.getString("profile_photo_url").orEmpty()
-                        }.filterValues { it.isNotBlank() }
-                        groupMembers = snapshot.documents.mapNotNull { doc ->
-                            val userId = doc.getString("uid") ?: doc.id
-                            val name = doc.getString("nickname")?.trim().orEmpty()
-                            if (name.isBlank()) null else Triple(userId, name, doc.getBoolean("online") ?: false)
-                        }.groupBy { it.second.trim().lowercase(java.util.Locale.ROOT) }
-                            .values.mapNotNull { sameName ->
-                                sameName.maxByOrNull { if (it.third) 1 else 0 }
-                            }.sortedBy { it.second.lowercase() }
-                    }
-                }
-            onDispose {
-                presenceListener.remove()
-                presenceRef.set(
-                    mapOf("online" to false, "last_seen" to FieldValue.serverTimestamp()),
-                    com.google.firebase.firestore.SetOptions.merge()
-                )
-            }
-        }
-    }
-
-    DisposableEffect(accountUid) {
-        if (accountUid.isBlank()) {
-            messagesLoaded = false
-            allGroupMessages = emptyList()
-            onDispose { }
-        } else {
-            messagesLoaded = false
-            val registration = db.collection("group_messages")
-                .orderBy("created_at", com.google.firebase.firestore.Query.Direction.DESCENDING)
-                .limit(200)
-                .addSnapshotListener { snap, error ->
-                    if (error == null && snap != null) {
-                        val loadedMessages = snap.documents.asReversed().map { d ->
-                            GroupChatMessage(
-                                d.id, d.getString("uid") ?: "", d.getString("nickname") ?: "İstifadəçi",
-                                d.getString("text") ?: "", d.getString("image_url") ?: "", d.getString("audio_url") ?: "", d.getString("video_url") ?: "",
-                                d.getTimestamp("created_at")?.toDate()?.time ?: 0L,
-                                d.getString("reply_to_id") ?: "", d.getString("reply_to_nickname") ?: "", d.getString("reply_to_text") ?: ""
-                            )
-                        }
-                        allGroupMessages = loadedMessages
-                        messagesLoaded = true
-                    } else if (error != null) {
-                        messagesLoaded = false
-                    }
-                }
-            onDispose {
-                registration.remove()
-                try { recorder?.stop(); recorder?.release() } catch (_: Exception) { }
-            }
-        }
-    }
-    fun sendText() {
-        val value = draft.trim()
-        if (value.isBlank() || busy) return
-        busy = true
-        withGroupUser { user ->
-            val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to value, "image_url" to "", "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
-            reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { if (it.imageUrl.isNotBlank()) "📷 Şəkil" else "🎙 Səs mesajı" }.take(180) }
-            db.collection("group_messages").add(data)
-                .addOnSuccessListener { draft = ""; reply = null; busy = false; status = "" }
-                .addOnFailureListener { busy = false; status = "Mesaj göndərilmədi: ${it.localizedMessage}" }
-        }
-    }
-    fun cancelVoice() {
-        try { recorder?.stop() } catch (_: Exception) { }
-        try { recorder?.release() } catch (_: Exception) { }
-        recorder = null
-        voiceFile?.delete()
-        voiceFile = null
-        recording = false
-        recordingPaused = false
-        recordingSeconds = 0
-        status = ""
-    }
-    fun toggleVoicePause() {
-        val rec = recorder ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            try {
-                if (recordingPaused) {
-                    rec.resume()
-                    recordingStartMs = SystemClock.elapsedRealtime() - recordingSeconds * 1000L
-                    recordingPaused = false
-                } else {
-                    rec.pause()
-                    recordingPaused = true
-                }
-            } catch (e: Exception) { status = "Səs yazısı dayandırıla bilmədi: ${e.localizedMessage}" }
-        }
-    }
-    fun finishVoice() {
-        val rec = recorder ?: return
-        val file = voiceFile
-        try { rec.stop() } catch (_: Exception) { }
-        try { rec.release() } catch (_: Exception) { }
-        recorder = null; recording = false; recordingPaused = false
-        if (file == null || !file.exists() || file.length() < 500) { status = "Səs yazısı boşdur."; return }
-        if (busy) return
-        busy = true
-        withGroupUser { user ->
-            uploadGroupAudio(file) { result ->
-                result.onSuccess { url ->
-                    val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to nickname.trim().take(24), "text" to "", "image_url" to "", "audio_url" to url, "created_at" to FieldValue.serverTimestamp())
-                    reply?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { "🎙 Səs mesajı" }.take(180) }
-                    db.collection("group_messages").add(data)
-                        .addOnSuccessListener { busy = false; reply = null; file.delete(); status = "" }
-                        .addOnFailureListener { busy = false; status = "Səs göndərilmədi: ${it.localizedMessage}" }
-                }.onFailure { busy = false; status = "Səs yüklənmədi: ${it.localizedMessage}" }
-            }
-        }
-    }
-
-    val homeBackgroundBrush = Brush.linearGradient(
-        colorStops = arrayOf(
-            0.00f to Color(0xFF030712),
-            0.12f to Color(0xFF071329),
-            0.23f to Color(0xFF081B38),
-            0.38f to Color(0xFF0B2550),
-            0.52f to Color(0xFF050B18),
-            0.66f to Color(0xFF081A35),
-            0.79f to Color(0xFF0A2450),
-            0.91f to Color(0xFF071329),
-            1.00f to Color(0xFF030712)
-        ),
-        start = Offset.Zero,
-        end = Offset(900f, 1500f)
-    )
-    Column(
-        Modifier.fillMaxSize()
-            .background(homeBackgroundBrush)
-            .drawBehind {
-                drawRect(brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF168BFF).copy(alpha = 0.24f), Color(0xFF168BFF).copy(alpha = 0.12f), Color.Transparent),
-                    center = Offset(size.width * 0.28f, size.height * 0.78f),
-                    radius = size.maxDimension * 0.62f
-                ))
-                drawRect(brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF008DFF).copy(alpha = 0.22f), Color(0xFF0054C8).copy(alpha = 0.16f), Color.Transparent),
-                    center = Offset(size.width * 0.86f, size.height * 0.42f),
-                    radius = size.maxDimension * 0.58f
-                ))
-                drawRect(brush = Brush.linearGradient(
-                    colors = listOf(Color.Transparent, Color(0xFF36A9FF).copy(alpha = 0.12f), Color.Transparent),
-                    start = Offset(0f, size.height * 0.84f),
-                    end = Offset(size.width, size.height * 0.58f)
-                ))
-            }
-            .statusBarsPadding().navigationBarsPadding().imePadding()
-    ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { onClose() }.padding(horizontal = 8.dp))
-            SupportBadgeLogo(size = 42.dp)
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text("TEXNO DƏSTƏK QRUPU", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
-                if (groupSubtitle.isNotBlank()) Text(groupSubtitle, color = Color(0xFFBDBDBD), fontSize = 11.sp, lineHeight = 16.sp, maxLines = 5, softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
-            }
-            Box {
-                IconButton(onClick = { showGroupOptions = true }) {
-                    Text("⋮", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                }
-                DropdownMenu(expanded = showGroupOptions, onDismissRequest = { showGroupOptions = false }) {
-                    DropdownMenuItem(
-                        text = { Text("🚫 Blok siyahısı") },
-                        onClick = { showGroupOptions = false; showBlockedUsersDialog = true }
-                    )
-                }
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().clickable { showMembersDialog = true }.padding(start = 70.dp, end = 16.dp, top = 0.dp, bottom = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("👥 Üzvlər: ${groupMembers.size}", color = Color(0xFFE0E0E0), fontSize = 11.sp)
-            Spacer(Modifier.width(12.dp))
-            Text("🟢 Onlayn: ${groupMembers.count { it.third }}", color = Color(0xFF72D99A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Text("SİYAHI", color = Color(0xFFFFD36A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        }
-        Row(
-            Modifier.fillMaxWidth().clickable { showGroupRules = true }.padding(start = 70.dp, end = 16.dp, top = 0.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("📋", fontSize = 13.sp)
-            Spacer(Modifier.width(6.dp))
-            Text("QRUP QAYDALARI", color = Color(0xFFFFD36A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        }
-        HorizontalDivider(color = Color(0xFF303030))
-        if (removedFromGroup) {
-            AlertDialog(
-                onDismissRequest = { },
-                title = { Text("Qrupdan uzaqlaşdırılmısınız") },
-                text = { Text("Admin bu hesabın qrupda iştirakını dayandırıb.\n\nSəbəb: " + groupRemovalReason.ifBlank { "Qrup qaydalarının pozulması" } + "\n\nQrupa giriş yalnız admin sizi siyahıdan çıxardıqdan sonra bərpa olunacaq.") },
-                confirmButton = { TextButton(onClick = onClose) { Text("BAĞLA") } }
-            )
-        }
-        if (showMembersDialog) {
-            AlertDialog(
-                onDismissRequest = { showMembersDialog = false },
-                title = {
-                    Column {
-                        Text("QRUP İSTİFADƏÇİLƏRİ")
-                        Text("Cəmi: ${groupMembers.size} · Aktiv: ${groupMembers.count { it.third }}", fontSize = 12.sp, color = Color(0xFF72D99A))
-                    }
-                },
-                text = {
-                    if (groupMembers.isEmpty()) Text("Hələ qrup üzvü yoxdur.")
-                    else LazyColumn(Modifier.heightIn(max = 440.dp)) {
-                        items(groupMembers, key = { it.first }) { member ->
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                                    .clickable { selectedGroupMemberProfile = member }
-                                    .padding(vertical = 10.dp, horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF34205F)), contentAlignment = Alignment.Center) {
-                                    Text(member.second.take(1).uppercase(), color = Color(0xFFB99AFF), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                }
-                                Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                    Text(member.second, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                    Text(if (member.third) "Onlayn" else "Son görünmə",
-                                        color = if (member.third) Color(0xFF72D99A) else Color(0xFFAAAAAA), fontSize = 12.sp)
-                                }
-                                Text("›", color = Color(0xFFB99AFF), fontSize = 24.sp)
-                            }
-                            HorizontalDivider(color = Color(0xFF444444))
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showMembersDialog = false }) { Text("BAĞLA") } }
-            )
-        }
-        selectedGroupMemberProfile?.let { member ->
-            Dialog(onDismissRequest = { selectedGroupMemberProfile = null },
-                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-                val selfProfile = member.first == currentUid
-                val adminProfile = member.first == ADMIN_UID
-                val blocked = member.first in blockedGroupUids
-                val accent = Color(0xFF7C5CFF)
-                val profilePrefs = remember { context.getSharedPreferences("texno_group_profile", Context.MODE_PRIVATE) }
-                var favoriteOn by remember(member.first, currentUid) { mutableStateOf(false) }
-                var favoriteLoading by remember(member.first, currentUid) { mutableStateOf(true) }
-                var followerCount by remember(member.first) { mutableStateOf(0) }
-                var followingCount by remember(member.first) { mutableStateOf(0) }
-                LaunchedEffect(member.first) {
-                    db.collection("group_follows").document(member.first).collection("following").get()
-                        .addOnSuccessListener { followingCount = it.size() }
-                    db.collectionGroup("following").whereEqualTo("followed_uid", member.first).get()
-                        .addOnSuccessListener { followerCount = it.size() }
-                }
-                LaunchedEffect(member.first, currentUid) {
-                    if (currentUid.isNotBlank() && currentUid != member.first) {
-                        db.collection("group_follows").document(currentUid)
-                            .collection("following").document(member.first).get()
-                            .addOnSuccessListener { doc -> favoriteOn = doc.exists(); favoriteLoading = false }
-                            .addOnFailureListener { favoriteLoading = false; status = "İzləmə məlumatı yüklənmədi: ${it.localizedMessage}" }
-                    } else { favoriteOn = false; favoriteLoading = false }
-                }
-                val memberMessages = allGroupMessages.filter { it.uid == member.first }
-                fun copyProfileLink() {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("TEXNO-TELEKOM", "texnotelekom://group/${member.first}"))
-                    status = "Profil keçidi köçürüldü."
-                }
-                Column(
-                    Modifier.fillMaxSize()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF080D20), Color(0xFF101A35), Color(0xFF080D20))))
-                        .statusBarsPadding().navigationBarsPadding()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
-                ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("‹", color = Color.White, fontSize = 34.sp,
-                            modifier = Modifier.size(44.dp).clip(CircleShape)
-                                .background(Color(0xFF1B2745)).clickable { selectedGroupMemberProfile = null },
-                            textAlign = TextAlign.Center)
-                        Spacer(Modifier.weight(1f))
-                        Text("TEXNO-TELEKOM", color = Color(0xFFB9C7E8), fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Spacer(Modifier.weight(1f))
-                        Text("⋮", color = Color.White, fontSize = 25.sp,
-                            modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF1B2745))
-                                .clickable { copyProfileLink() }, textAlign = TextAlign.Center)
-                    }
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF202D55), Color(0xFF17213D), Color(0xFF25204A))))
-                            .border(1.dp, Color(0x665F79C8), RoundedCornerShape(28.dp))
-                            .padding(horizontal = 20.dp, vertical = 26.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            Modifier.size(124.dp).clip(CircleShape)
-                                .background(Color(0xFF303D68))
-                                .border(3.dp, accent, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            val photo = groupMemberPhotos[member.first].orEmpty()
-                            if (photo.isNotBlank()) {
-                                AsyncImage(model = photo, contentDescription = "Profil şəkli",
-                                    modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                            } else {
-                                Image(painter = painterResource(R.drawable.texno_telekom_program_logo),
-                                    contentDescription = "TEXNO-TELEKOM",
-                                    modifier = Modifier.fillMaxSize().padding(15.dp).clip(CircleShape),
-                                    contentScale = ContentScale.Fit)
-                            }
-                            if (selfProfile) {
-                                Text("📷", modifier = Modifier.align(Alignment.BottomEnd)
-                                    .clip(CircleShape).background(accent)
-                                    .clickable(enabled = !profilePhotoUploading) { profilePhotoPicker.launch("image/*") }
-                                    .padding(8.dp))
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(member.second, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                            if (adminProfile) {
-                                Text("✓", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.clip(CircleShape).background(Color(0xFF7254E8)).padding(5.dp))
-                            }
-                        }
-                        Text(if (adminProfile) "ADMİN" else "QRUP ÜZVÜ",
-                            color = if (adminProfile) Color(0xFFD9C9FF) else Color(0xFFB7C7E8),
-                            fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(8.dp).clip(CircleShape)
-                                .background(if (member.third) Color(0xFF38D996) else Color(0xFF8993A8)))
-                            Text(if (member.third) "Onlayn" else "Oflayn",
-                                color = Color(0xFFB8C5DE), fontSize = 12.sp)
-                        }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF17233F)).border(1.dp, Color(0x334F659B), RoundedCornerShape(20.dp))
-                            .padding(vertical = 17.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        @Composable fun ProfileStat(value: String, label: String) {
-                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(value, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                                Text(label, color = Color(0xFFAAB8D2), fontSize = 11.sp)
-                            }
-                        }
-                        if (!selfProfile) {
-                            Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        setGroupUserBlocked(member.first, !blocked)
-                                        selectedGroupMemberProfile = null
-                                    }.padding(horizontal = 5.dp, vertical = 4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Text(if (blocked) "✓" else "⊘", color = Color(0xFFFFA8B8),
-                                    fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                                Text(if (blocked) "Blokdan\nçıxar" else "Blok et",
-                                    color = Color(0xFFFFA8B8), fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                            }
-                        } else {
-                            ProfileStat(followerCount.toString(), "İzləyici")
-                        }
-                        Box(Modifier.width(1.dp).height(38.dp).background(Color(0x445D719D)))
-                        ProfileStat(followingCount.toString(), "İzlədiyi")
-                        Box(Modifier.width(1.dp).height(38.dp).background(Color(0x445D719D)))
-                        ProfileStat(memberMessages.size.toString(), "Paylaşım")
-                    }
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                            .background(Color(0xFF17233F)).border(1.dp, Color(0x334F659B), RoundedCornerShape(20.dp))
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("HAQQINDA", color = Color(0xFF9FADCB), fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text(
-                            if (adminProfile) "TEXNO-TELEKOM Dəstək Qrupunun administratoru."
-                            else "TEXNO-TELEKOM Dəstək Qrupunun üzvü.",
-                            color = Color.White, fontSize = 14.sp
-                        )
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        @Composable fun ProfileAction(label: String, selected: Boolean, action: () -> Unit) {
-                            Box(
-                                Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(16.dp))
-                                    .background(if (selected) accent else Color(0xFF253354))
-                                    .border(1.dp, Color(0x665F79C8), RoundedCornerShape(16.dp))
-                                    .clickable(onClick = action),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        ProfileAction("Mesaj yaz", true) {
-                            val last = messages.lastOrNull { it.uid == member.first }
-                            if (last != null) { reply = last; selectedGroupMemberProfile = null }
-                            else status = "Bu istifadəçinin cavab veriləcək mesajı tapılmadı."
-                        }
-                        ProfileAction(if (favoriteOn) "İzlənir" else "İzlə", false) {
-                            if (favoriteLoading) status = "İzləmə məlumatı yoxlanılır."
-                            else if (currentUid.isBlank()) status = "İzləmək üçün əvvəlcə hesabla daxil ol."
-                            else if (selfProfile) status = "Özünü izləyə bilməzsən."
-                            else {
-                                favoriteLoading = true
-                                val followRef = db.collection("group_follows").document(currentUid)
-                                    .collection("following").document(member.first)
-                                if (favoriteOn) followRef.delete().addOnSuccessListener {
-                                    favoriteOn = false; favoriteLoading = false
-                                    status = member.second + " izləmə siyahısından çıxarıldı."
-                                }.addOnFailureListener {
-                                    favoriteLoading = false; status = "İzləmədən çıxarmaq alınmadı: " + it.localizedMessage
-                                } else followRef.set(mapOf(
-                                    "follower_uid" to currentUid, "followed_uid" to member.first,
-                                    "followed_nickname" to member.second, "created_at" to FieldValue.serverTimestamp()
-                                )).addOnSuccessListener {
-                                    favoriteOn = true; favoriteLoading = false
-                                    status = member.second + " izləmə siyahısına əlavə edildi."
-                                }.addOnFailureListener {
-                                    favoriteLoading = false; status = "İzləmək alınmadı: " + it.localizedMessage
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                }
-            }
-        }
-        if (showBlockedUsersDialog) {
-            AlertDialog(
-                onDismissRequest = { showBlockedUsersDialog = false },
-                title = { Text("BLOKLANMIŞ İSTİFADƏÇİLƏR") },
-                text = {
-                    if (blockedGroupUids.isEmpty()) {
-                        Text("Blok siyahısı boşdur.")
-                    } else {
-                        LazyColumn(Modifier.heightIn(max = 440.dp)) {
-                            items(blockedGroupUids.toList(), key = { it }) { uid ->
-                                val member = groupMembers.firstOrNull { it.first == uid }
-                                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(member?.second ?: "İstifadəçi", color = Color.White, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = { setGroupUserBlocked(uid, false) }) {
-                                        Text("BLOKDAN ÇIXAR", color = Color(0xFF72D99A), fontSize = 10.sp)
-                                    }
-                                }
-                                HorizontalDivider(color = Color(0xFF444444))
-                            }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showBlockedUsersDialog = false }) { Text("BAĞLA") } }
-            )
-        }
-        if (showGroupRules) {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().background(Color.Transparent).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("QRUP QAYDALARI", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                    Text("✕", color = Color.White, fontSize = 26.sp, modifier = Modifier.clickable { prefs.edit().putBoolean("group_rules_seen_v2", true).apply(); showGroupRules = false }.padding(8.dp))
-                }
-                if (showRulesEditor && isGroupAdmin) {
-                    OutlinedTextField(
-                        value = rulesDraft,
-                        onValueChange = { rulesDraft = it },
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        placeholder = { Text("Qrup qaydalarını yazın") },
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White)
-                    )
-                    Button(onClick = { saveGroupRules() }, enabled = !rulesSaving, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (rulesSaving) "YADDA SAXLANILIR..." else "QAYDALARI YADDA SAXLA")
-                    }
-                } else {
-                    Text(groupRules, color = Color(0xFFE6E6E6), fontSize = 15.sp, lineHeight = 24.sp, modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()))
-                    if (isGroupAdmin) {
-                        OutlinedButton(onClick = { rulesDraft = groupRules; showRulesEditor = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("QAYDALARI REDAKTƏ ET")
-                        }
-                    }
-                    Text("Oxuduqdan sonra yuxarı sağdakı ✕ düyməsinə toxunaraq qrupa keçin.", color = Color(0xFFBDBDBD), fontSize = 12.sp)
-                }
-            }
-        } else if (!nameConfirmed) {
-            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Qrupa xoş gəlmisiniz", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
-                Text("Qrupda görünəcək adınızı bir dəfə yazın.", color = Color.LightGray, fontSize = 14.sp)
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(value = nickname, onValueChange = { nickname = it.take(24) }, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Adınız") })
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = {
-                    if (nickname.trim().length >= 2) {
-                        nickname = nickname.trim()
-                        prefs.edit().putString(nicknamePrefKey, nickname).apply()
-                        onNicknameChanged(nickname)
-                        nameConfirmed = true
-                    } else status = "Ad ən azı 2 hərf olmalıdır."
-                }, modifier = Modifier.fillMaxWidth()) { Text("Daxil ol") }
-                if (status.isNotBlank()) Text(status, color = Color(0xFFFF8A80), fontSize = 12.sp)
-            }
-        } else {
-            LazyColumn(
-                state = messageListState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                reverseLayout = true,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (messages.isEmpty()) {
-                    item {
-                        Text("Hələ mesaj yoxdur. İlk mesajı sən göndər!", color = Color.LightGray, modifier = Modifier.fillMaxWidth().padding(top = 30.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    }
-                }
-                items(messages.asReversed(), key = { it.id }) { item ->
-                    val adminMessage = item.uid == ADMIN_UID
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (adminMessage) Arrangement.Start else Arrangement.End) {
-                        val bubbleColor = if (adminMessage) Color(0xFF38280D) else when (bubbleStyle) {
-                            "gold" -> Color(0xFFD6A437)
-                            "royal" -> Color(0xFF35234F)
-                            "diamond" -> Color(0xFFDDF7FA)
-                            "rose" -> Color(0xFFB94D78)
-                            "emerald" -> Color(0xFF087B61)
-                            "obsidian" -> Color(0xFF24232A)
-                            "sapphire" -> Color(0xFF2856A6)
-                            else -> Color(0xFFF4F0E8)
-                        }
-                        val bubbleTextColor = if (!adminMessage && (bubbleStyle == "diamond" || bubbleStyle == "classic")) Color(0xFF171717) else Color.White
-                        val bubbleShape = RoundedCornerShape(if (adminMessage) 22.dp else when (bubbleStyle) {
-                            "gold", "royal", "obsidian" -> 22.dp
-                            "diamond" -> 28.dp
-                            "rose" -> 26.dp
-                            "emerald" -> 18.dp
-                            else -> 24.dp
-                        })
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = bubbleColor),
-                            shape = bubbleShape,
-                            modifier = Modifier.fillMaxWidth(0.88f)
-                                .then(if (adminMessage || bubbleStyle == "gold" || bubbleStyle == "royal" || bubbleStyle == "obsidian") Modifier.border(2.dp, Color(0xFFFFD36A), bubbleShape) else Modifier)
-                                .clickable { reply = item }
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(if (adminMessage) "MR_R3HB3R" else item.nickname, color = bubbleTextColor.copy(alpha = 0.78f), fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { groupMembers.firstOrNull { it.first == item.uid }?.let { selectedGroupMemberProfile = it } })
-                                    if (adminMessage) {
-                                        Text(
-                                            "👑 VIP ADMIN",
-                                            color = Color(0xFFFFD36A),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Black,
-                                            modifier = Modifier
-                                                .background(Color(0xFF292015), RoundedCornerShape(6.dp))
-                                                .border(1.dp, Color(0xFFD6A437), RoundedCornerShape(6.dp))
-                                                .padding(horizontal = 6.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
-                                if (item.replyToNickname.isNotBlank()) Text("↪ ${item.replyToNickname}: ${item.replyToText}", color = bubbleTextColor.copy(alpha = 0.75f), fontSize = 12.sp)
-                                if (item.text.isNotBlank()) Text(item.text, color = bubbleTextColor, fontSize = 17.sp, lineHeight = 24.sp)
-                                if (item.imageUrl.isNotBlank()) AsyncImage(model = item.imageUrl, contentDescription = "Qrup şəkli", modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp), contentScale = ContentScale.Fit)
-                                if (item.videoUrl.isNotBlank()) GroupVideoPlayer(item.videoUrl)
-                                if (item.audioUrl.isNotBlank()) GroupVoiceMessagePlayer(item.audioUrl, item.createdAt)
-                                Text("Cavab vermək üçün toxun", color = bubbleTextColor.copy(alpha = 0.65f), fontSize = 10.sp)
-                                if (item.createdAt > 0L) {
-                                    Text(
-                                        java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(item.createdAt)),
-                                        color = bubbleTextColor.copy(alpha = 0.65f),
-                                        fontSize = 11.sp,
-                                        modifier = Modifier.align(Alignment.End)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if (reply != null) {
-                Row(Modifier.fillMaxWidth().background(Color(0xFF242424)).padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Cavab: ${reply!!.nickname} · ${reply!!.text.ifBlank { "Media" }}", color = Color.White, modifier = Modifier.weight(1f), maxLines = 1)
-                    Text("✕", color = Color.White, modifier = Modifier.clickable { reply = null }.padding(8.dp))
-                }
-            }
-            if (recording) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).background(Color(0xFFF9F9F9), RoundedCornerShape(22.dp)).padding(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("%d:%02d".format(recordingSeconds / 60, recordingSeconds % 60), color = Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(12.dp))
-                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val bars = liveWaveform.toList()
-                            bars.forEach { height ->
-                                Box(Modifier.width(3.dp).height(height.dp).background(Color(0xFF73777A), RoundedCornerShape(2.dp)))
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconButton(onClick = { cancelVoice() }, modifier = Modifier.size(44.dp).background(Color(0xFFFFE6E9), CircleShape)) {
-                            Icon(Icons.Default.Delete, contentDescription = "Səs yazısını sil", tint = Color(0xFFD91B49))
-                        }
-                        Button(onClick = { toggleVoicePause() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0F0F0)), enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                            Text(if (recordingPaused) "▶ Davam et" else "Ⅱ Dayandır", color = Color.Black)
-                        }
-                        IconButton(onClick = { finishVoice() }, modifier = Modifier.size(46.dp).background(Color(0xFF20A66A), CircleShape)) {
-                            Icon(Icons.Default.Send, contentDescription = "Səs mesajını göndər", tint = Color.White)
-                        }
-                    }
-                }
-            } else {
-                if (showEmojiPicker) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        listOf("😀", "😂", "🥰", "😍", "😊", "👍", "❤️", "🔥", "🙏", "👏", "😎", "🎉", "😢", "🤔", "😘").forEach { emoji ->
-                            Text(emoji, fontSize = 25.sp, modifier = Modifier.clickable { draft += emoji })
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp).background(Color(0xFFF4F0E8), RoundedCornerShape(28.dp)).padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { showEmojiPicker = !showEmojiPicker }, enabled = !busy, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.EmojiEmotions, contentDescription = "Smayliklər", tint = Color(0xFF666B70))
-                    }
-                    BasicTextField(value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f).padding(vertical = 10.dp), singleLine = true, enabled = !busy, textStyle = TextStyle(color = Color(0xFF202124), fontSize = 15.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF159B68)), decorationBox = { inner -> Box { if (draft.isEmpty()) Text("Mesaj", color = Color.Gray); inner() } })
-                    IconButton(onClick = { mediaPicker.launch(arrayOf("image/*", "video/*")) }, enabled = !busy, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.AttachFile, contentDescription = "Şəkil və fayl seç", tint = Color(0xFF666B70))
-                    }
-                    IconButton(onClick = { cameraLauncher.launch(null) }, enabled = !busy, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.CameraAlt, contentDescription = "Kamera", tint = Color(0xFF666B70))
-                    }
-                    IconButton(
-                        onClick = { if (draft.isNotBlank()) { sendText(); showEmojiPicker = false } else micPermission.launch(android.Manifest.permission.RECORD_AUDIO) },
-                        enabled = !busy,
-                        modifier = Modifier.size(54.dp).background(Color(0xFF20A66A), CircleShape)
-                    ) {
-                        if (draft.isNotBlank()) {
-                            Icon(Icons.Default.Send, contentDescription = "Mesajı göndər", tint = Color.White, modifier = Modifier.size(25.dp))
-                        } else {
-                            Icon(Icons.Default.Mic, contentDescription = "Səs yaz", tint = Color.White, modifier = Modifier.size(29.dp))
-                        }
-                    }
-                }
-            }
-            if (status.isNotBlank()) Text(status, color = Color(0xFFFFD36A), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp))
-        }
-    }
-}
-
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun GroupManagementAdminPanel() {
-    val db = remember { FirebaseFirestore.getInstance() }
-    val auth = remember { FirebaseAuth.getInstance() }
-    val uid = auth.currentUser?.uid.orEmpty()
-    var bubbleStyle by remember { mutableStateOf("default") }
-    val bubbleStyleOptions = listOf(
-        "gold" to "Qızıl Premium",
-        "royal" to "Royal Gold",
-        "diamond" to "Diamond",
-        "rose" to "Rose Gold",
-        "emerald" to "Emerald",
-        "obsidian" to "Obsidian Premium",
-        "sapphire" to "Sapphire",
-        "classic" to "Klassik"
-    )
-    LaunchedEffect(Unit) {
-        db.collection("group_settings").document("bubble_style").get()
-            .addOnSuccessListener { bubbleStyle = it.getString("style") ?: "default" }
-    }
-    fun saveBubbleStyle(style: String) {
-        if (uid != ADMIN_UID) return
-        db.collection("group_settings").document("bubble_style")
-            .set(mapOf("style" to style, "updated_at" to FieldValue.serverTimestamp()))
-            .addOnSuccessListener { bubbleStyle = style }
-    }
-    var subtitle by remember { mutableStateOf("Ümumi söhbət") }
-    var subtitleDraft by remember { mutableStateOf("") }
-    var editingSubtitle by remember { mutableStateOf(false) }
-    var managers by remember { mutableStateOf<List<String>>(emptyList()) }
-    var groupUsers by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
-    var selectedUser by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var showUserPicker by remember { mutableStateOf(false) }
-    var grantMedia by remember { mutableStateOf(false) }
-    var grantAddUsers by remember { mutableStateOf(false) }
-    var grantPin by remember { mutableStateOf(false) }
-    var grantEditTags by remember { mutableStateOf(false) }
-    var grantChangeInfo by remember { mutableStateOf(false) }
-    var exceptionUid by remember { mutableStateOf("") }
-    var showException by remember { mutableStateOf(false) }
-    var showClearConfirm by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("") }
-    var antiSpam by remember { mutableStateOf(false) }
-    var allowMedia by remember { mutableStateOf(true) }
-    var allowAddUsers by remember { mutableStateOf(true) }
-    var allowPin by remember { mutableStateOf(false) }
-    var allowTags by remember { mutableStateOf(false) }
-    var allowInfo by remember { mutableStateOf(false) }
-    var stars by remember { mutableStateOf(false) }
-    var slowMode by remember { mutableIntStateOf(0) }
-    var rules by remember { mutableStateOf("") }
-    var rulesDraft by remember { mutableStateOf("") }
-    var editingRules by remember { mutableStateOf(false) }
-    var isManager by remember { mutableStateOf(uid == ADMIN_UID) }
-    var isOwner = uid == ADMIN_UID
-
-    LaunchedEffect(uid) {
-        if (uid.isNotBlank() && uid != ADMIN_UID) {
-            db.collection("group_managers").document(uid).get()
-                .addOnSuccessListener { isManager = it.exists() }
-        }
-        db.collection("group_settings").document("group_subtitle").get()
-            .addOnSuccessListener { subtitle = it.getString("text") ?: "Ümumi söhbət" }
-        db.collection("group_settings").document("admin_controls").get().addOnSuccessListener { d ->
-            antiSpam = d.getBoolean("anti_spam") ?: false
-            allowMedia = d.getBoolean("allow_media") ?: true
-            allowAddUsers = d.getBoolean("allow_add_users") ?: true
-            allowPin = d.getBoolean("allow_pin_messages") ?: false
-            allowTags = d.getBoolean("allow_edit_own_tags") ?: false
-            allowInfo = d.getBoolean("allow_change_group_info") ?: false
-            stars = d.getBoolean("stars_enabled") ?: false
-            slowMode = (d.getLong("slow_mode_seconds") ?: 0L).toInt()
-        }
-        db.collection("group_managers").get().addOnSuccessListener { managers = it.documents.map { doc -> doc.id }.filter { it != ADMIN_UID } }
-        db.collection("group_messages").get().addOnSuccessListener { snap ->
-            groupUsers = snap.documents.mapNotNull { doc ->
-                val userId = doc.getString("uid").orEmpty()
-                val name = doc.getString("nickname").orEmpty().trim()
-                if (userId.isNotBlank() && name.isNotBlank() && userId != ADMIN_UID) userId to name else null
-            }.groupBy { it.second.trim().lowercase(java.util.Locale.ROOT) }
-                .values.mapNotNull { sameName -> sameName.firstOrNull() }
-                .sortedBy { it.second.lowercase() }
-        }
-        db.collection("group_settings").document("rules").get()
-            .addOnSuccessListener { rules = it.getString("text") ?: "" }
-    }
-    fun saveSubtitle(value: String) {
-        db.collection("group_settings").document("group_subtitle")
-            .set(mapOf("text" to value.trim(), "updated_at" to FieldValue.serverTimestamp()))
-            .addOnSuccessListener { subtitle = value.trim(); editingSubtitle = false; status = "Qrupun alt yazısı yadda saxlandı." }
-            .addOnFailureListener { status = "Xəta: ${it.localizedMessage}" }
-    }
-    fun saveControl(key: String, value: Any) {
-        db.collection("group_settings").document("admin_controls")
-            .set(mapOf(key to value, "updated_at" to FieldValue.serverTimestamp()), com.google.firebase.firestore.SetOptions.merge())
-            .addOnFailureListener { status = "Parametr yadda saxlanmadı: ${it.localizedMessage}" }
-    }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("QRUP RƏHBƏRLİYİ", color = Color(0xFFFFD36A), fontWeight = FontWeight.Black, fontSize = 18.sp)
-        if (isOwner) {
-            Text("PREMIUM SÖHBƏT BALONLARI", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
-            Text("Köhnə dizaynlar əvəzlənib. Seçilən premium görünüş bütün istifadəçilərə tətbiq olunacaq.", color = Color.LightGray, fontSize = 12.sp)
-            bubbleStyleOptions.forEach { (key, label) ->
-                val preview = when (key) {
-                    "gold" -> Color(0xFFD6A437)
-                    "royal" -> Color(0xFF35234F)
-                    "diamond" -> Color(0xFFDDF7FA)
-                    "rose" -> Color(0xFFB94D78)
-                    "emerald" -> Color(0xFF087B61)
-                    "obsidian" -> Color(0xFF24232A)
-                    "sapphire" -> Color(0xFF2856A6)
-                    else -> Color(0xFFF4F0E8)
-                }
-                val foreground = if (key == "diamond" || key == "classic") Color(0xFF111A2C) else Color.White
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF111A2C))
-                    .clickable { saveBubbleStyle(key) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(preview)
-                        .then(if (key == "gold" || key == "royal" || key == "obsidian") Modifier.border(2.dp, Color(0xFFFFD36A), RoundedCornerShape(14.dp)) else Modifier)
-                        .padding(horizontal = 14.dp, vertical = 11.dp)) {
-                        Text(when (key) {
-                            "gold" -> "✦  Aa  PREMIUM GOLD  ✦"
-                            "royal" -> "♛  Aa  ROYAL GOLD"
-                            "diamond" -> "❖  Aa  DIAMOND"
-                            "rose" -> "❀  Aa  ROSE GOLD"
-                            "emerald" -> "✧  Aa  EMERALD"
-                            "obsidian" -> "♜  Aa  OBSIDIAN"
-                            "sapphire" -> "✦  Aa  SAPPHIRE"
-                            else -> "Aa  CLASSIC"
-                        }, color = foreground, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                    Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp))
-                    if (bubbleStyle == key) Text("✓", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
-                }
-            }
-            HorizontalDivider()
-        }
-        Text("Qrupun alt yazısı", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
-        if (editingSubtitle) {
-            OutlinedTextField(subtitleDraft, { subtitleDraft = it }, modifier = Modifier.fillMaxWidth(), singleLine = false, minLines = 3, maxLines = 8, label = { Text("Yeni alt yazı") })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { saveSubtitle(subtitleDraft) }, modifier = Modifier.weight(1f)) { Text("YADDA SAXLA") }
-                OutlinedButton(onClick = { editingSubtitle = false }, modifier = Modifier.weight(1f)) { Text("LƏĞV ET") }
-            }
-        } else {
-            Text("Hazırkı yazı: ${subtitle.ifBlank { "(boşdur)" }}", color = Color.LightGray)
-            OutlinedButton(onClick = { subtitleDraft = subtitle; editingSubtitle = true }, modifier = Modifier.fillMaxWidth()) { Text("ALT YAZINI REDAKTƏ ET") }
-            OutlinedButton(onClick = { saveSubtitle("") }, modifier = Modifier.fillMaxWidth(), enabled = subtitle.isNotBlank()) { Text("ALT YAZINI SİL") }
-        }
-        HorizontalDivider()
-        Text("QRUP PARAMETRLƏRİ", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
-        @Composable
-        fun Setting(title: String, checked: Boolean, changed: (Boolean) -> Unit) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(title, color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
-                Switch(checked = checked, onCheckedChange = changed)
-            }
-        }
-        Setting("Aqressiv Anti-Spam", antiSpam) { antiSpam = it; saveControl("anti_spam", it) }
-        Setting("Media göndərmə", allowMedia) { allowMedia = it; saveControl("allow_media", it) }
-        Setting("İstifadəçi əlavə etmək", allowAddUsers) { allowAddUsers = it; saveControl("allow_add_users", it) }
-        Setting("Mesajları sabitləmək", allowPin) { allowPin = it; saveControl("allow_pin_messages", it) }
-        Setting("Öz etiketlərini redaktə etmək", allowTags) { allowTags = it; saveControl("allow_edit_own_tags", it) }
-        Setting("Qrup məlumatlarını dəyişmək", allowInfo) { allowInfo = it; saveControl("allow_change_group_info", it) }
-        Setting("Mesajları ulduzla ödənişli etmək", stars) { stars = it; saveControl("stars_enabled", it) }
-        Text("YAVAŞ REJİM", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
-        val slowOptions = listOf(0 to "Bağlı", 5 to "5 san", 10 to "10 san", 30 to "30 san", 60 to "1 dəq", 300 to "5 dəq", 900 to "15 dəq", 3600 to "1 saat")
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            slowOptions.forEach { (seconds, label) ->
-                androidx.compose.material3.FilterChip(selected = slowMode == seconds, onClick = { slowMode = seconds; saveControl("slow_mode_seconds", seconds) }, label = { Text(label, fontSize = 11.sp) })
-            }
-        }
-        HorizontalDivider()
-        Text("ADMİNLƏRİ İDARƏ ET", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
-
-        managers.forEach { manager ->
-            val displayName = groupUsers.firstOrNull { it.first == manager }?.second ?: "Adı tapılmadı"
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(displayName, color = Color.LightGray, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                TextButton(onClick = {
-                    db.collection("group_managers").document(manager).delete().addOnSuccessListener { managers = managers - manager; status = "${displayName} adlı istifadəçinin adminliyi ləğv edildi." }
-                }) { Text("LƏĞV ET", color = Color(0xFFFF7777)) }
-            }
-        }
-        if (isOwner) {
-            OutlinedButton(onClick = {
-                selectedUser = null
-                grantMedia = false; grantAddUsers = false; grantPin = false; grantEditTags = false; grantChangeInfo = false
-                showUserPicker = true
-            }, modifier = Modifier.fillMaxWidth()) {
-                Text("＋ QRUP ÜZVLƏRİNDƏN ADMİN SEÇ")
-            }
-        }
-        if (showUserPicker) {
-            AlertDialog(
-                onDismissRequest = { showUserPicker = false },
-                title = { Text("Qrup üzvünü və icazələri seç") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (groupUsers.isEmpty()) {
-                            Text("Hələ qrupda mesaj yazan istifadəçi tapılmadı.")
-                        } else {
-                            LazyColumn(Modifier.heightIn(max = 220.dp)) {
-                                items(groupUsers) { user ->
-                                    Row(Modifier.fillMaxWidth().clickable { selectedUser = user }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(user.second, color = Color.White, modifier = Modifier.weight(1f))
-                                        if (selectedUser?.first == user.first) Text("✓", color = Color(0xFFFFD36A))
-                                    }
-                                    HorizontalDivider(color = Color(0xFF444444))
-                                }
-                            }
-                        }
-                        if (selectedUser != null) {
-                            Text("VERİLƏCƏK İCAZƏLƏR", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
-                            @Composable
-                            fun Permission(label: String, checked: Boolean, change: (Boolean) -> Unit) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                                    Switch(checked = checked, onCheckedChange = change)
-                                }
-                            }
-                            Permission("Media göndərmək", grantMedia) { grantMedia = it }
-                            Permission("İstifadəçi əlavə etmək", grantAddUsers) { grantAddUsers = it }
-                            Permission("Mesajları sabitləmək", grantPin) { grantPin = it }
-                            Permission("Öz etiketlərini redaktə etmək", grantEditTags) { grantEditTags = it }
-                            Permission("Qrup məlumatlarını dəyişmək", grantChangeInfo) { grantChangeInfo = it }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        val user = selectedUser
-                        if (user != null && user.first != ADMIN_UID) {
-                            db.collection("group_managers").document(user.first)
-                                .set(mapOf(
-                                    "uid" to user.first,
-                                    "nickname" to user.second,
-                                    "added_at" to FieldValue.serverTimestamp(),
-                                    "permissions" to mapOf(
-                                        "media" to grantMedia,
-                                        "add_users" to grantAddUsers,
-                                        "pin_messages" to grantPin,
-                                        "edit_own_tags" to grantEditTags,
-                                        "change_group_info" to grantChangeInfo
-                                    )
-                                ))
-                                .addOnSuccessListener {
-                                    managers = (managers + user.first).distinct()
-                                    showUserPicker = false
-                                    selectedUser = null
-                                    status = "${user.second} adlı istifadəçiyə seçilmiş icazələr verildi."
-                                }
-                                .addOnFailureListener { status = "Adminlik verilmədi: ${it.localizedMessage}" }
-                        }
-                    }, enabled = selectedUser != null) { Text("ADMİN ET") }
-                },
-                dismissButton = { TextButton(onClick = { showUserPicker = false; selectedUser = null }) { Text("LƏĞV ET") } }
-            )
-        }
-        OutlinedButton(onClick = { showException = true }, modifier = Modifier.fillMaxWidth()) { Text("＋ İSTİSNA ƏLAVƏ ET") }
-        if (showException) {
-            OutlinedTextField(exceptionUid, { exceptionUid = it }, modifier = Modifier.fillMaxWidth(), label = { Text("İstifadəçinin UID-si") })
-            Button(onClick = {
-                val clean = exceptionUid.trim()
-                if (clean.isNotBlank()) db.collection("group_exceptions").document(clean)
-                    .set(mapOf("uid" to clean, "created_at" to FieldValue.serverTimestamp()))
-                    .addOnSuccessListener { showException = false; exceptionUid = ""; status = "İstisna əlavə edildi." }
-            }, modifier = Modifier.fillMaxWidth()) { Text("ƏLAVƏ ET") }
-        }
-        HorizontalDivider()
-        Text("QRUP QAYDALARI", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
-        if (editingRules) {
-            OutlinedTextField(rulesDraft, { rulesDraft = it }, modifier = Modifier.fillMaxWidth(), minLines = 4, label = { Text("Qrup qaydaları") })
-            Button(onClick = {
-                db.collection("group_settings").document("rules").set(mapOf("text" to rulesDraft, "updated_at" to FieldValue.serverTimestamp()))
-                    .addOnSuccessListener { rules = rulesDraft; editingRules = false; status = "Qaydalar yadda saxlandı." }
-                    .addOnFailureListener { status = "Qaydalar saxlanmadı: ${it.localizedMessage}" }
-            }, modifier = Modifier.fillMaxWidth()) { Text("QAYDALARI YADDA SAXLA") }
-        } else {
-            Text(rules.ifBlank { "Qaydalar yazılmayıb." }, color = Color.LightGray, fontSize = 12.sp)
-            OutlinedButton(onClick = { rulesDraft = rules; editingRules = true }, modifier = Modifier.fillMaxWidth()) { Text("QAYDALARI REDAKTƏ ET") }
-        }
-        Button(onClick = { showClearConfirm = true }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF9F2929)), modifier = Modifier.fillMaxWidth()) { Text("BÜTÜN QRUP MESAJLARINI SİL") }
-        if (showClearConfirm) {
-            AlertDialog(onDismissRequest = { showClearConfirm = false }, title = { Text("Bütün mesajlar silinsin?") }, text = { Text("Bu əməliyyat geri qaytarılmır.") },
-                confirmButton = { TextButton(onClick = {
-                    db.collection("group_messages").get().addOnSuccessListener { snap ->
-                        val chunks = snap.documents.chunked(400)
-                        fun deleteChunk(index: Int) {
-                            if (index >= chunks.size) { showClearConfirm = false; status = "Qrup mesajları silindi."; return }
-                            val batch = db.batch()
-                            chunks[index].forEach { batch.delete(it.reference) }
-                            batch.commit().addOnSuccessListener { deleteChunk(index + 1) }.addOnFailureListener { status = "Mesajlar silinmədi: ${it.localizedMessage}" }
-                        }
-                        deleteChunk(0)
-                    }
-                }) { Text("SİL") } },
-                dismissButton = { TextButton(onClick = { showClearConfirm = false }) { Text("LƏĞV ET") } })
-        }
-        if (status.isNotBlank()) Text(status, color = Color(0xFFFFD36A), fontSize = 12.sp)
-    }
-}
-
-
-@Composable
 private fun StatusStrip(onOpen: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     var items by remember { mutableStateOf<List<TexnoStatus>>(emptyList()) }
@@ -3195,7 +1762,7 @@ private fun StatusScreen(onBack: () -> Unit) {
     val db = remember { FirebaseFirestore.getInstance() }
     val auth = remember { FirebaseAuth.getInstance() }
     var uid by remember { mutableStateOf(auth.currentUser?.uid.orEmpty()) }
-    val prefs = remember { context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE) }
+    val prefs = remember { context.getSharedPreferences("texno_status", Context.MODE_PRIVATE) }
     var nickname by remember { mutableStateOf(
         prefs.getString("nickname", "")?.trim()?.takeIf { it.isNotBlank() }
             ?: auth.currentUser?.displayName?.takeIf { it.isNotBlank() }.orEmpty()
@@ -3219,12 +1786,7 @@ private fun StatusScreen(onBack: () -> Unit) {
         onDispose { auth.removeAuthStateListener(authListener) }
     }
     DisposableEffect(uid) {
-        val profileListener = if (uid.isNotBlank()) db.collection("group_presence").document(uid)
-            .addSnapshotListener { doc, _ ->
-                val savedName = doc?.getString("nickname")?.takeIf { it.isNotBlank() }
-                if (!savedName.isNullOrBlank() && nickname.isBlank()) nickname = savedName
-            } else null
-        // Statuses are public to read; expired items are filtered locally as well.
+        // Statuses are independent from the removed support group.
         val listener = db.collection("statuses").addSnapshotListener { snap, error ->
             if (error != null) note = "Statuslar yüklənmədi: " + error.localizedMessage
             else if (snap != null) statuses = snap.documents.mapNotNull { d ->
@@ -3235,7 +1797,7 @@ private fun StatusScreen(onBack: () -> Unit) {
                     d.getTimestamp("created_at")?.toDate()?.time ?: 0L, expiry)
             }.sortedByDescending { it.createdAt }
         }
-        onDispose { profileListener?.remove(); listener.remove() }
+        onDispose { listener.remove() }
     }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(60_000) } }
     DisposableEffect(statuses, uid) {
@@ -3291,7 +1853,7 @@ private fun StatusScreen(onBack: () -> Unit) {
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && !uploading) {
             uploading = true; note = "Video yüklənir..."
-            uploadGroupVideo(context, uri) { result ->
+            uploadVideo(context, uri) { result ->
                 result.onSuccess { saveStatus("video", url = it) }
                     .onFailure { note = "Video yüklənmədi: " + it.localizedMessage; uploading = false }
             }
@@ -3367,7 +1929,7 @@ private fun StatusScreen(onBack: () -> Unit) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 when(item.type) {
                     "image" -> AsyncImage(model = item.mediaUrl, contentDescription = "Status şəkli", modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp), contentScale = ContentScale.Fit)
-                    "video" -> GroupVideoPlayer(item.mediaUrl)
+                    "video" -> VideoPlayer(item.mediaUrl)
                     else -> Box(Modifier.fillMaxWidth().padding(25.dp).clip(RoundedCornerShape(20.dp)).background(remoteColor(item.background, Color(0xFF1769FF))).padding(28.dp), contentAlignment = Alignment.Center) {
                         Text(item.text, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     }
@@ -3416,17 +1978,9 @@ fun TexnoTelekomApp(
 ) {
     val context = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
-    var showGroupChat by remember { mutableStateOf(false) }
-    BackHandler(enabled = showGroupChat) { showGroupChat = false }
-    var groupNickname by remember { mutableStateOf(context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE).getString("nickname", "") ?: "") }
-    var profileNickname by remember { mutableStateOf(groupNickname) }
-    var groupNameConfirmed by remember { mutableStateOf(groupNickname.trim().length >= 2) }
-    var groupDraft by remember { mutableStateOf("") }
-    var replyToMessage by remember { mutableStateOf<GroupChatMessage?>(null) }
-    var groupBusy by remember { mutableStateOf(false) }
-    var groupAuthReady by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser != null) }
-    var groupAuthError by remember { mutableStateOf("") }
-    val groupMessages = remember { mutableStateListOf<GroupChatMessage>() }
+    var profileNickname by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser?.displayName?.trim()?.takeIf { it.isNotBlank() } ?: "İstifadəçi") }
+    var authReady by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser != null) }
+    var feedbackRecordingError by remember { mutableStateOf("") }
     var feedbackDraft by remember { mutableStateOf("") }
     var feedbackBusy by remember { mutableStateOf(false) }
     var feedbackRecording by remember { mutableStateOf(false) }
@@ -3455,7 +2009,7 @@ fun TexnoTelekomApp(
     fun startFeedbackRecording() {
         try {
             val file = File(context.cacheDir, "feedback_voice_${System.currentTimeMillis()}.m4a")
-            val recorder = createGroupVoiceRecorder(context)
+            val recorder = createVoiceRecorder(context)
             recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); recorder.setAudioEncodingBitRate(96000)
@@ -3470,47 +2024,11 @@ fun TexnoTelekomApp(
             feedbackRecordingStartMs = SystemClock.elapsedRealtime()
             feedbackRecordingPaused = false
             feedbackRecording = true
-        } catch (e: Exception) { groupAuthError = "Səs yazısı başlatılmadı: ${e.localizedMessage}" }
+        } catch (e: Exception) { feedbackRecordingError = "Səs yazısı başlatılmadı: ${e.localizedMessage}" }
     }
     val feedbackAudioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startFeedbackRecording() else groupAuthError = "Mikrofon icazəsi lazımdır."
+        if (granted) startFeedbackRecording() else feedbackRecordingError = "Mikrofon icazəsi lazımdır."
     }
-    var groupMediaBusy by remember { mutableStateOf(false) }
-    var voiceRecorder by remember { mutableStateOf<MediaRecorder?>(null) }
-    var voiceFile by remember { mutableStateOf<File?>(null) }
-    var isRecordingVoice by remember { mutableStateOf(false) }
-    val audioPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            try {
-                val file = File(context.cacheDir, "group_voice_${System.currentTimeMillis()}.m4a")
-                val recorder = createGroupVoiceRecorder(context)
-                recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
-                recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                recorder.setAudioEncodingBitRate(96000)
-                recorder.setAudioSamplingRate(44100)
-                recorder.setOutputFile(file.absolutePath)
-                recorder.prepare(); recorder.start()
-                voiceFile = file; voiceRecorder = recorder; isRecordingVoice = true; groupAuthError = ""
-            } catch (e: Exception) { groupAuthError = "Səs yazısı başlatılmadı: ${e.localizedMessage}" }
-        } else groupAuthError = "Səs yazmaq üçün mikrofon icazəsi lazımdır."
-    }
-    val groupImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            groupMediaBusy = true
-            uploadPhoneImage(context, uri) { result ->
-                result.onSuccess { url ->
-                    val user = FirebaseAuth.getInstance().currentUser
-                    if (user != null && groupNickname.trim().length >= 2) {
-                        val data = hashMapOf<String, Any>("uid" to user.uid, "nickname" to groupNickname.trim().take(24), "text" to "", "image_url" to url, "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
-                        replyToMessage?.let { data["reply_to_id"] = it.id; data["reply_to_nickname"] = it.nickname; data["reply_to_text"] = it.text.ifBlank { if (it.imageUrl.isNotBlank()) "📷 Şəkil" else "🎙 Səs mesajı" }.take(180) }
-                        db.collection("group_messages").add(data).addOnSuccessListener { groupMediaBusy = false; groupAuthError = "" }.addOnFailureListener { groupMediaBusy = false; groupAuthError = "Şəkil göndərilmədi: ${it.localizedMessage}" }
-                    } else { groupMediaBusy = false; groupAuthError = "Əvvəlcə qrup adınızı yazın." }
-                }.onFailure { groupMediaBusy = false; groupAuthError = "Şəkil yüklənmədi: ${it.localizedMessage}" }
-            }
-        }
-    }
-
     // Server-managed design values update live without publishing a new APK.
     val appearancePrefs = context.getSharedPreferences("texno_telekom", Context.MODE_PRIVATE)
     var appearanceChoice by remember { mutableStateOf(appearancePrefs.getString("appearance_palette", "classic") ?: "classic") }
@@ -3558,8 +2076,8 @@ fun TexnoTelekomApp(
     DisposableEffect(Unit) {
         val auth = FirebaseAuth.getInstance()
         val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            groupAuthReady = firebaseAuth.currentUser != null
-            if (groupAuthReady) groupAuthError = ""
+            authReady = firebaseAuth.currentUser != null
+            if (authReady) feedbackRecordingError = ""
         }
         auth.addAuthStateListener(authListener)
         // Do not start anonymous sign-in globally: it can race with the admin
@@ -3861,12 +2379,10 @@ fun TexnoTelekomApp(
     var editingPhoneInfoStickerUrl by remember { mutableStateOf("") }
     var editingPhoneInfoStickerMime by remember { mutableStateOf("") }
     var adminOpen by remember { mutableStateOf(false) }
-    var showGroupManagementAdmin by remember { mutableStateOf(false) }
-    BackHandler(enabled = adminOpen && !showGroupManagementAdmin) { adminOpen = false }
-    BackHandler(enabled = showGroupManagementAdmin) { showGroupManagementAdmin = false }
+    BackHandler(enabled = adminOpen) { adminOpen = false }
     BackHandler(
-        enabled = !showGroupChat && !showStatuses && !showPhoneSales && !showAdminMessagesHub && !showAdminReviewInbox && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
-            !showFeedback && !showAbout && !showSecurity && !showSettings && !adminOpen && !showGroupManagementAdmin
+        enabled = !showStatuses && !showPhoneSales && !showAdminMessagesHub && !showAdminReviewInbox && !showPhoneInfoFeed && !showPhoneInfo && !showAppUpdates && !showPrograms && !showProgramArchive && !showGames &&
+            !showFeedback && !showAbout && !showSecurity && !showSettings && !adminOpen
     ) {
         when {
             searchOpen -> { searchOpen = false; query = "" }
@@ -3889,9 +2405,9 @@ fun TexnoTelekomApp(
     val isAuthorizedDevice = deviceId in ADMIN_DEVICE_IDS
     var accountBlocked by remember { mutableStateOf(false) }
     var accountBlockReason by remember { mutableStateOf("") }
-    LaunchedEffect(groupAuthReady, isAuthorizedDevice) {
+    LaunchedEffect(authReady, isAuthorizedDevice) {
         val currentUid = FirebaseAuth.getInstance().currentUser?.uid ?: return@LaunchedEffect
-        if (groupAuthReady && !isAuthorizedDevice) {
+        if (authReady && !isAuthorizedDevice) {
             db.collection("blocked_accounts").document(currentUid).get()
                 .addOnSuccessListener { doc ->
                     accountBlocked = doc.exists()
@@ -3901,9 +2417,9 @@ fun TexnoTelekomApp(
         }
     }
 
-    LaunchedEffect(deviceHash, groupAuthReady, isAuthorizedDevice) {
+    LaunchedEffect(deviceHash, authReady, isAuthorizedDevice) {
         val currentUser = FirebaseAuth.getInstance().currentUser
-        if (groupAuthReady && currentUser != null && !isAuthorizedDevice) {
+        if (authReady && currentUser != null && !isAuthorizedDevice) {
             db.collection("device_registry").document(deviceHash).set(
                 mapOf(
                     "device_hash" to deviceHash,
@@ -4025,7 +2541,7 @@ fun TexnoTelekomApp(
         val textValue = feedbackDraft.trim()
         if (textValue.isBlank() || feedbackBusy) return
         feedbackBusy = true
-        val data = hashMapOf<String, Any>("nickname" to groupNickname.trim().take(24).ifBlank { "İstifadəçi" }, "device_id" to deviceId, "text" to textValue, "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
+        val data = hashMapOf<String, Any>("nickname" to profileNickname.trim().take(50).ifBlank { "İstifadəçi" }, "device_id" to deviceId, "text" to textValue, "audio_url" to "", "created_at" to FieldValue.serverTimestamp())
         db.collection("admin_feedback").add(data)
             .addOnSuccessListener { feedbackDraft = ""; feedbackBusy = false }
             .addOnFailureListener { feedbackBusy = false; error = "Mesaj göndərilmədi: ${it.localizedMessage}" }
@@ -4043,9 +2559,9 @@ fun TexnoTelekomApp(
             return
         }
         feedbackBusy = true
-        uploadGroupAudio(file) { result ->
+        uploadVoiceAudio(file) { result ->
             result.onSuccess { audioUrl ->
-                val data = hashMapOf<String, Any>("nickname" to groupNickname.trim().take(24).ifBlank { "İstifadəçi" }, "device_id" to deviceId, "text" to "", "audio_url" to audioUrl, "created_at" to FieldValue.serverTimestamp())
+                val data = hashMapOf<String, Any>("nickname" to profileNickname.trim().take(50).ifBlank { "İstifadəçi" }, "device_id" to deviceId, "text" to "", "audio_url" to audioUrl, "created_at" to FieldValue.serverTimestamp())
                 db.collection("admin_feedback").add(data)
                     .addOnSuccessListener { feedbackBusy = false; file.delete() }
                     .addOnFailureListener { feedbackBusy = false; error = "Səs göndərilmədi: ${it.localizedMessage}" }
@@ -4935,7 +3451,7 @@ fun TexnoTelekomApp(
                         Text("Məqsədimiz istifadəçilərə texnologiya dünyasını daha yaxından tanıtmaq, faydalı proqramları və maraqlı yenilikləri bir məkanda təqdim etməkdir.", color = Color.White, fontSize = 15.sp, lineHeight = 23.sp)
                         HorizontalDivider(color = Color(0xFF34445F))
                         Text("🚀 PLATFORMAMIZIN İMKANLARI", color = Color(0xFFFFD36A), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text("📱 Proqramlar – Android üçün faydalı və maraqlı tətbiqlər.\n\n🎮 Oyunlar – Müxtəlif janrlarda əyləncəli mobil oyunlar.\n\n💡 TEXNO-MƏLUMAT – Telefonlar, texnologiyalar və rəqəmsal yeniliklər haqqında məlumatlar.\n\n⭐ Sevimlilər – Bəyəndiyiniz proqramları və oyunları yadda saxlayın.\n\n👥 TEXNO-TELEKOM QRUPU – Digər istifadəçilərlə ünsiyyət qurun və fikirlərinizi bölüşün.\n\n📢 Yeniliklər – Platformadakı yeniliklərdən və paylaşımlardan xəbərdar olun.", color = Color.White, fontSize = 14.sp, lineHeight = 23.sp)
+                        Text("📱 Proqramlar – Android üçün faydalı və maraqlı tətbiqlər.\n\n🎮 Oyunlar – Müxtəlif janrlarda əyləncəli mobil oyunlar.\n\n💡 TEXNO-MƏLUMAT – Telefonlar, texnologiyalar və rəqəmsal yeniliklər haqqında məlumatlar.\n\n⭐ Sevimlilər – Bəyəndiyiniz proqramları və oyunları yadda saxlayın.\n\n📢 Yeniliklər – Platformadakı yeniliklərdən və paylaşımlardan xəbərdar olun.", color = Color.White, fontSize = 14.sp, lineHeight = 23.sp)
                         HorizontalDivider(color = Color(0xFF34445F))
                         Text("🎯 MİSSİYAMIZ", color = Color(0xFFFFD36A), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text("Texnologiyanı hər kəs üçün daha əlçatan etmək, istifadəçilərə rahat və müasir platforma təqdim etmək, rəqəmsal dünyadakı yenilikləri daim izləmək.", color = Color.White, fontSize = 15.sp, lineHeight = 23.sp)
@@ -4948,36 +3464,6 @@ fun TexnoTelekomApp(
                         Text("© 2026 TEXNO-TELEKOM\nBütün hüquqlar qorunur.", color = Color(0xFFCBD6EB), fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
-            }
-        } else if (showGroupChat) {
-            GroupChatScreen(
-                backgroundColor = liveBg,
-                onClose = { showGroupChat = false },
-                onOpenBubbleAdmin = {
-                    if (loggedIn && isAuthorizedDevice) {
-                        showGroupChat = false
-                        showGroupManagementAdmin = true
-                    }
-                },
-                onNicknameChanged = { enteredName ->
-                    profileNickname = enteredName
-                    groupNickname = enteredName
-                }
-            )
-        } else if (showGroupManagementAdmin && loggedIn && isAuthorizedDevice) {            Column(
-                Modifier.fillMaxSize()
-                    .background(liveBg)
-                    .statusBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("‹", color = Color.White, fontSize = 32.sp,
-                        modifier = Modifier.clickable { showGroupManagementAdmin = false }.padding(end = 12.dp))
-                    Text("QRUP RƏHBƏRLİYİ", color = Color(0xFFFFD36A), fontSize = 20.sp, fontWeight = FontWeight.Black)
-                }
-                GroupManagementAdminPanel()
             }
         } else if (showFeedback) {
             LaunchedEffect(loggedIn) {
@@ -5079,7 +3565,7 @@ fun TexnoTelekomApp(
                         val audio = parts.getOrNull(2).orEmpty()
                         val sentAt = parts.getOrNull(3)?.toLongOrNull() ?: 0L
                         val feedbackId = parts.getOrNull(4).orEmpty()
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (sender == groupNickname.trim()) Arrangement.End else Arrangement.Start) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (sender == profileNickname.trim()) Arrangement.End else Arrangement.Start) {
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = Color.White),
                                 shape = RoundedCornerShape(24.dp),
@@ -5098,7 +3584,7 @@ fun TexnoTelekomApp(
                                         }
                                     }
                                     if (body.isNotBlank()) Text(body, color = Color(0xFF171717), fontSize = 17.sp, lineHeight = 24.sp)
-                                    if (audio.isNotBlank()) GroupVoiceMessagePlayer(audio, sentAt.takeIf { it > 0L } ?: System.currentTimeMillis())
+                                    if (audio.isNotBlank()) VoiceMessagePlayer(audio, sentAt.takeIf { it > 0L } ?: System.currentTimeMillis())
                                     if (sentAt > 0L) Text(
                                         java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(java.util.Date(sentAt)),
                                         color = Color(0xFF243650),
@@ -5804,9 +4290,6 @@ fun TexnoTelekomApp(
                                 }
                             }
                         }
-                            Card(modifier = Modifier.fillMaxWidth().clickable { showGroupChat = true }, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))) {
-                                Text("👥  Qrup rəhbərliyi", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
-                            }
                             if (loggedIn) {
                                 Card(
                                     modifier = Modifier.fillMaxWidth().clickable { adminEntry = "device_blocking" },
@@ -5822,7 +4305,7 @@ fun TexnoTelekomApp(
                                     shape = RoundedCornerShape(18.dp),
                                     colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D))
                                 ) {
-                                    Text("🚫  Tətbiqdən / qrupdan qovulanlar", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
+                                    Text("🚫  Hesab məhdudiyyətləri", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(18.dp))
                                 }
                             }
                             if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) {
@@ -6046,12 +4529,10 @@ fun TexnoTelekomApp(
                         (if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) listOf(
                             Triple("🔔", "Bildirişlər", "updates"),
                             Triple("✉", "Mesajlar", "messages"),
-                            Triple("💬", "Texno Dəstək Qrupu", "group"),
                             Triple("⌕", "Axtarış", "search"),
                             Triple("⚙", "Parametrlər", "settings")
                         ) else listOf(
                             Triple("🔔", "Bildirişlər", "updates"),
-                            Triple("💬", "Texno Dəstək Qrupu", "group"),
                             Triple("⌕", "Axtarış", "search"),
                             Triple("⚙", "Parametrlər", "settings")
                         )).forEachIndexed { index, item ->
@@ -6064,16 +4545,15 @@ fun TexnoTelekomApp(
                             Column(
                                 modifier = Modifier.weight(1f).clickable {
                                     when (item.third) {
-                                        "home" -> { selectedBottomTab = 0; showGroupChat = false; showSettings = false }
+                                        "home" -> { selectedBottomTab = 0; showSettings = false }
                                         "messages" -> {
                                             showAppUpdates = false
-                                            showGroupChat = false
+                                            
                                             showAdminMessagesHub = true
                                         }
-                                        "updates" -> { showAppUpdates = true; showGroupChat = false; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
-                                        "group" -> { showGroupChat = true; showAppUpdates = false; showSettings = false }
-                                        "search" -> { searchOpen = true; showSettings = false; showGroupChat = false }
-                                        "settings" -> { showSettings = true; settingsSelected = null; showGroupChat = false }
+                                        "updates" -> { showAppUpdates = true; showPhoneInfo = false; showPhoneInfoFeed = false; showPrograms = false; showGames = false }
+                                        "search" -> { searchOpen = true; showSettings = false;  }
+                                        "settings" -> { showSettings = true; settingsSelected = null;  }
                                     }
                                 }.padding(horizontal = 3.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -6114,8 +4594,6 @@ fun TexnoTelekomApp(
                                                 scaleY = notificationBellScale
                                             }
                                         )
-                                    } else if (item.third == "group") {
-                                        SupportBadgeLogo(size = 48.dp)
                                     } else if (item.third == "search") {
                                         Icon(Icons.Default.Search, contentDescription = "Axtarış", tint = Color.White, modifier = Modifier.size(28.dp))
                                     } else Text(item.first, fontSize = 24.sp)
@@ -6619,8 +5097,7 @@ fun TexnoTelekomApp(
                                     showSecurity = false
                                     showSettings = false
                                     settingsSelected = null
-                                    showGroupChat = false
-                                    showGroupManagementAdmin = false
+                                    
                                     adminOpen = false
                                     adminEntry = null
                                     showGameForm = false
@@ -7062,12 +5539,9 @@ private fun AdminProgramArchivePanel(onEdit: (ArchivedProgram) -> Unit) {
 private fun ModerationAdminPanel() {
     val db = remember { FirebaseFirestore.getInstance() }
     val uid = FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
-    var accountName by remember { mutableStateOf("") }
+    var targetUid by remember { mutableStateOf("") }
     var accountReason by remember { mutableStateOf("") }
-    var groupName by remember { mutableStateOf("") }
-    var groupReason by remember { mutableStateOf("") }
     var blockedAccounts by remember { mutableStateOf<List<ModerationEntry>>(emptyList()) }
-    var removedGroupUsers by remember { mutableStateOf<List<ModerationEntry>>(emptyList()) }
     var status by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
 
@@ -7079,112 +5553,47 @@ private fun ModerationAdminPanel() {
                 blockedAccounts = snap.documents.map { d ->
                     ModerationEntry(d.id, d.getString("nickname").orEmpty(), d.getString("reason").orEmpty())
                 }
-                db.collection("group_removed_users").get()
-                    .addOnSuccessListener { groupSnap ->
-                        removedGroupUsers = groupSnap.documents.map { d ->
-                            ModerationEntry(d.id, d.getString("nickname").orEmpty(), d.getString("reason").orEmpty())
-                        }
-                        loading = false
-                    }
-                    .addOnFailureListener { loading = false; status = "Qrup siyahısı yüklənmədi: ${it.localizedMessage}" }
-            }
-            .addOnFailureListener { loading = false; status = "Tətbiq siyahısı yüklənmədi: ${it.localizedMessage}" }
-    }
-
-    fun findUidByNickname(name: String, onFound: (String) -> Unit) {
-        val targetName = name.trim()
-        if (targetName.isBlank()) {
-            status = "Qrupda görünən istifadəçi adını yazın."
-            return
-        }
-        loading = true
-        db.collection("group_messages").whereEqualTo("nickname", targetName).get()
-            .addOnSuccessListener { snap ->
-                val matches = snap.documents.map { it.getString("uid").orEmpty() }
-                    .filter { it.isNotBlank() && it != ADMIN_UID }.distinct()
                 loading = false
-                when (matches.size) {
-                    0 -> status = "Bu adda istifadəçi tapılmadı. Adı qrupda göründüyü kimi yazın."
-                    1 -> onFound(matches.first())
-                    else -> status = "Bu ad bir neçə istifadəçidə var. Qarışıqlığın qarşısını almaq üçün həmin istifadəçinin unikal ləqəbini yazın."
-                }
             }
-            .addOnFailureListener {
-                loading = false
-                status = "İstifadəçi axtarılmadı: ${it.localizedMessage}"
-            }
+            .addOnFailureListener { loading = false; status = "Hesab siyahısı yüklənmədi: ${it.localizedMessage}" }
     }
 
     LaunchedEffect(uid) { refresh() }
-
     if (uid != ADMIN_UID) return
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Text("İSTİFADƏÇİ MƏHDUDİYYƏTLƏRİ", color = Color(0xFFFFD36A), fontWeight = FontWeight.Black)
-        Text("İstifadəçiləri UID ilə deyil, qrupda görünən ləqəbləri ilə axtarın. İki əməliyyat bir-birindən ayrıdır.", color = Color.LightGray, fontSize = 12.sp)
-
+        Text("İSTİFADƏÇİ HESAB MƏHDUDİYYƏTLƏRİ", color = Color(0xFFFFD36A), fontWeight = FontWeight.Black)
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D)), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("📵 TƏTBİQDƏN QOV — hesab girişini bağla", color = Color(0xFFFF8888), fontWeight = FontWeight.Bold)
-                OutlinedTextField(accountName, { accountName = it }, Modifier.fillMaxWidth(), label = { Text("Qrupdakı istifadəçi ləqəbi") }, singleLine = true)
+                Text("📵 TƏTBİQƏ GİRİŞİ BAĞLA", color = Color(0xFFFF8888), fontWeight = FontWeight.Bold)
+                OutlinedTextField(targetUid, { targetUid = it.trim() }, Modifier.fillMaxWidth(), label = { Text("İstifadəçinin UID-si") }, singleLine = true)
                 OutlinedTextField(accountReason, { accountReason = it }, Modifier.fillMaxWidth(), label = { Text("Səbəb") }, minLines = 2)
                 Button(onClick = {
-                    findUidByNickname(accountName) { target ->
-                        if (target == uid) status = "Öz hesabınızı bloklaya bilməzsiniz."
-                        else db.collection("blocked_accounts").document(target).set(mapOf(
-                            "uid" to target, "nickname" to accountName.trim(),
+                    val target = targetUid.trim()
+                    if (target.isBlank()) status = "İstifadəçinin UID-sini daxil edin."
+                    else if (target == uid) status = "Öz hesabınızı bloklaya bilməzsiniz."
+                    else {
+                        db.collection("blocked_accounts").document(target).set(mapOf(
+                            "uid" to target, "nickname" to "İstifadəçi",
                             "reason" to accountReason.trim().ifBlank { "Tətbiq qaydalarının ciddi pozulması" },
                             "created_at" to FieldValue.serverTimestamp()
                         )).addOnSuccessListener {
                             status = "Hesabın tətbiqə girişi bloklandı."
-                            accountName = ""; accountReason = ""; refresh()
+                            targetUid = ""; accountReason = ""; refresh()
                         }.addOnFailureListener { status = "Bloklama alınmadı: ${it.localizedMessage}" }
                     }
                 }, modifier = Modifier.fillMaxWidth()) { Text("TƏTBİQƏ GİRİŞİ BAĞLA") }
                 Text("BLOKLANMIŞ HESABLAR (${blockedAccounts.size})", color = Color.White, fontWeight = FontWeight.Bold)
-                if (blockedAccounts.isEmpty()) Text("Siyahı boşdur. Tətbiqdən qovulan istifadəçilər burada görünəcək.", color = Color.LightGray, fontSize = 12.sp)
+                if (blockedAccounts.isEmpty()) Text("Siyahı boşdur.", color = Color.LightGray, fontSize = 12.sp)
                 blockedAccounts.forEach { item ->
                     Column(Modifier.fillMaxWidth().background(Color(0xFF202B40), RoundedCornerShape(12.dp)).padding(10.dp)) {
                         Text(item.nickname.ifBlank { "İstifadəçi" }, color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("UID: ${item.uid}", color = Color(0xFFCBD6EB), fontSize = 11.sp)
                         Text("Səbəb: ${item.reason}", color = Color(0xFFFFB3B3), fontSize = 12.sp)
                         OutlinedButton(onClick = {
                             db.collection("blocked_accounts").document(item.uid).delete()
                                 .addOnSuccessListener { status = "Tətbiqə giriş bərpa edildi."; refresh() }
                                 .addOnFailureListener { status = "Giriş açılmadı: ${it.localizedMessage}" }
                         }, modifier = Modifier.fillMaxWidth()) { Text("TƏTBİQƏ GİRİŞİ AÇ") }
-                    }
-                }
-            }
-        }
-
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF111A2D)), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("🚫 QRUPDAN QOV — yalnız qrupa girişi bağla", color = Color(0xFFFFD36A), fontWeight = FontWeight.Bold)
-                OutlinedTextField(groupName, { groupName = it }, Modifier.fillMaxWidth(), label = { Text("Qrupdakı istifadəçi ləqəbi") }, singleLine = true)
-                OutlinedTextField(groupReason, { groupReason = it }, Modifier.fillMaxWidth(), label = { Text("Səbəb") }, minLines = 2)
-                Button(onClick = {
-                    findUidByNickname(groupName) { target ->
-                        if (target == uid) status = "Özünüzü qrupdan qova bilməzsiniz."
-                        else db.collection("group_removed_users").document(target).set(mapOf(
-                            "uid" to target, "nickname" to groupName.trim(),
-                            "reason" to groupReason.trim().ifBlank { "Qrup qaydalarının pozulması" },
-                            "removed_at" to FieldValue.serverTimestamp()
-                        )).addOnSuccessListener {
-                            status = "İstifadəçi yalnız qrupdan uzaqlaşdırıldı."
-                            groupName = ""; groupReason = ""; refresh()
-                        }.addOnFailureListener { status = "Qrupdan uzaqlaşdırmaq olmadı: ${it.localizedMessage}" }
-                    }
-                }, modifier = Modifier.fillMaxWidth()) { Text("QRUPDAN QOV") }
-                Text("QRUPDAN QOVULANLAR (${removedGroupUsers.size})", color = Color.White, fontWeight = FontWeight.Bold)
-                if (removedGroupUsers.isEmpty()) Text("Siyahı boşdur. Qrupdan qovulan istifadəçilər burada görünəcək.", color = Color.LightGray, fontSize = 12.sp)
-                removedGroupUsers.forEach { item ->
-                    Column(Modifier.fillMaxWidth().background(Color(0xFF202B40), RoundedCornerShape(12.dp)).padding(10.dp)) {
-                        Text(item.nickname.ifBlank { "İstifadəçi" }, color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("Səbəb: ${item.reason}", color = Color(0xFFFFD36A), fontSize = 12.sp)
-                        OutlinedButton(onClick = {
-                            db.collection("group_removed_users").document(item.uid).delete()
-                                .addOnSuccessListener { status = "İstifadəçinin qrupa girişi bərpa edildi."; refresh() }
-                                .addOnFailureListener { status = "Qrupa qaytarmaq olmadı: ${it.localizedMessage}" }
-                        }, modifier = Modifier.fillMaxWidth()) { Text("QRUPA QAYTAR") }
                     }
                 }
             }
