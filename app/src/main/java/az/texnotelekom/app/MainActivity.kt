@@ -4765,7 +4765,7 @@ fun TexnoTelekomApp(
                 }
                 Spacer(Modifier.height(14.dp))
                 Spacer(Modifier.height(14.dp))
-                HomeDesignCard("💬", "TEXNO DƏSTƏK QRUPU", Modifier.fillMaxWidth()) { showSupportGroup = true; showFeedback = false }
+                HomeDesignCard("💬", "TEXNO DƏSTƏK QRUPU", Modifier.fillMaxWidth()) { selectedBottomTab = 3; showSupportGroup = true; showFeedback = false }
                 Spacer(Modifier.height(14.dp))
                 Box(Modifier.fillMaxWidth()) {
                     HomeDesignCard("📱", "TELEFON SATIŞI", Modifier.fillMaxWidth()) { showPhoneSales = true }
