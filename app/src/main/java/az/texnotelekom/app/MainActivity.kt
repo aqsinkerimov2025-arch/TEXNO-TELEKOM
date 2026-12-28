@@ -1826,6 +1826,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
     var initialMessagesPositioned by remember { mutableStateOf(false) }
     var groupMembers by remember { mutableStateOf<List<Triple<String, String, Boolean>>>(emptyList()) }
     var showMembersDialog by remember { mutableStateOf(false) }
+    var showGroupInfo by remember { mutableStateOf(false) }
     var selectedGroupMemberProfile by remember { mutableStateOf<Triple<String, String, Boolean>?>(null) }
     var groupMemberPhotos by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var profilePhotoUploading by remember { mutableStateOf(false) }
@@ -2300,6 +2301,23 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
         }
     }
 
+    if (showGroupInfo) {
+        GroupInfoScreen(
+            memberCount = groupMembers.size,
+            onBack = { showGroupInfo = false },
+            onMembers = { showGroupInfo = false; showMembersDialog = true },
+            onRules = { showGroupInfo = false; showGroupRules = true },
+            onShare = {
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "TEXNO DƏSTƏK QRUPU — TEXNO-TELEKOM")
+                }
+                context.startActivity(Intent.createChooser(sendIntent, "Qrupu paylaş"))
+            }
+        )
+        return
+    }
+
     val homeBackgroundBrush = Brush.linearGradient(
         colorStops = arrayOf(
             0.00f to Color(0xFF030712),
@@ -2341,7 +2359,7 @@ private fun GroupChatScreen(backgroundColor: Color, onClose: () -> Unit, onOpenB
             Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable { onClose() }.padding(horizontal = 8.dp))
             SupportBadgeLogo(size = 42.dp)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text("TEXNO DƏSTƏK QRUPU", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                Text("TEXNO DƏSTƏK QRUPU", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black, modifier = Modifier.clickable { showGroupInfo = true })
                 if (groupSubtitle.isNotBlank()) Text(groupSubtitle, color = Color(0xFFBDBDBD), fontSize = 11.sp, lineHeight = 16.sp, maxLines = 5, softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
             }
             Box {
@@ -7552,5 +7570,129 @@ private fun PhoneSalesScreen(
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("LƏĞV ET") } }
         )
+    }
+}
+
+
+@Composable
+private fun GroupInfoScreen(
+    memberCount: Int,
+    onBack: () -> Unit,
+    onMembers: () -> Unit,
+    onRules: () -> Unit,
+    onShare: () -> Unit
+) {
+    val context = LocalContext.current
+    var muted by remember { mutableStateOf(false) }
+    var showMore by remember { mutableStateOf(false) }
+    val neon = Color(0xFFB52CFF)
+    val panel = Color(0xFF171027)
+    Column(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF070311), Color(0xFF100725), Color(0xFF05020D))))
+            .statusBarsPadding().navigationBarsPadding()
+            .padding(horizontal = 14.dp)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("‹", color = Color.White, fontSize = 34.sp, modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 8.dp))
+            Text("Qrup məlumatı", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Box {
+                Text("⋮", color = Color.White, fontSize = 27.sp, modifier = Modifier.clickable { showMore = true }.padding(horizontal = 8.dp))
+                DropdownMenu(expanded = showMore, onDismissRequest = { showMore = false }) {
+                    DropdownMenuItem(text = { Text("Qrupu paylaş") }, onClick = { showMore = false; onShare() })
+                    DropdownMenuItem(text = { Text("Qaydalar") }, onClick = { showMore = false; onRules() })
+                }
+            }
+        }
+        Box(
+            Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(18.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF100025), Color(0xFF4B00A5), Color(0xFF08051B))))
+                .border(1.dp, neon.copy(alpha = .8f), RoundedCornerShape(18.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(130.dp).clip(CircleShape)
+                    .background(Brush.radialGradient(listOf(Color(0xFF5B18A8), Color(0xFF090313))))
+                    .border(3.dp, neon, CircleShape), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("👑", fontSize = 38.sp)
+                        Text("TEXNO", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                        Text("TELEKOM", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("TEXNO DƏSTƏK QRUPU  ☑", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                Text("$memberCount üzv  •  🟢 Aktivdir", color = Color(0xFFD8CBEA), fontSize = 14.sp)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GroupInfoAction("🔔", if (muted) "Səsi aç" else "Səssizləşdir", Modifier.weight(1f)) { muted = !muted }
+            GroupInfoAction("⌕", "Axtarış", Modifier.weight(1f)) {
+                Toast.makeText(context, "Mesaj axtarışı qrup ekranında mövcuddur.", Toast.LENGTH_SHORT).show()
+            }
+            GroupInfoAction("➤", "Paylaş", Modifier.weight(1f), onShare)
+            GroupInfoAction("•••", "Daha çox", Modifier.weight(1f)) { showMore = true }
+        }
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(panel).padding(horizontal = 14.dp)) {
+            GroupInfoRow("ⓘ", "Qrup haqqında", "TEXNO-TELEKOM istifadəçiləri üçün dəstək və yardım qrupu", neon) {
+                Toast.makeText(context, "Sual ver • Dəstək al • Birlikdə öyrən", Toast.LENGTH_LONG).show()
+            }
+            HorizontalDivider(color = Color(0xFF49305F))
+            GroupInfoRow("🛡", "Qaydalar", "Qrup qaydalarına bax", Color(0xFF19D76A), onRules)
+            HorizontalDivider(color = Color(0xFF49305F))
+            GroupInfoRow("📁", "Media, fayllar və keçidlər", "Qrupda paylaşılan materiallar", Color(0xFF28A9FF)) {
+                Toast.makeText(context, "Media bölməsi qrup mesajlarından açılır.", Toast.LENGTH_SHORT).show()
+            }
+            HorizontalDivider(color = Color(0xFF49305F))
+            GroupInfoRow("▥", "Mesajlar haqqında statistika", "Qrup fəaliyyəti", Color(0xFF29A9FF)) {
+                Toast.makeText(context, "Qrup statistikası", Toast.LENGTH_SHORT).show()
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(panel).padding(horizontal = 14.dp)) {
+            GroupInfoRow("👑", "Adminlar", "Qrup idarəçiləri", Color(0xFFFFD43B)) {
+                Toast.makeText(context, "Admin siyahısı", Toast.LENGTH_SHORT).show()
+            }
+            HorizontalDivider(color = Color(0xFF49305F))
+            GroupInfoRow("👥", "Üzvlər", "$memberCount", Color(0xFF16B8FF), onMembers)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .border(1.5.dp, Color(0xFFFF1744), RoundedCornerShape(18.dp))
+                .background(Color(0x22150020)).clickable {
+                    Toast.makeText(context, "Qrupdan çıxış funksiyası qrup menyusundadır.", Toast.LENGTH_SHORT).show()
+                }.padding(vertical = 15.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("⇥   Qrupdan çıx", color = Color(0xFFFF3158), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun GroupInfoAction(icon: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xFF21113B))
+            .clickable(onClick = onClick).padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(icon, color = Color(0xFFD56BFF), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun GroupInfoRow(icon: String, title: String, subtitle: String, tint: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, color = tint, fontSize = 25.sp, modifier = Modifier.width(43.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Color(0xFFD0C6DF), fontSize = 12.sp, maxLines = 2)
+        }
+        Text("›", color = Color.White, fontSize = 26.sp)
     }
 }
