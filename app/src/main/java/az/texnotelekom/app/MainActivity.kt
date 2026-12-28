@@ -1018,7 +1018,6 @@ private data class ProgramReview(
 @Composable
 private fun ProgramReviewsSection(programId: String, programName: String) {
     val db = remember { FirebaseFirestore.getInstance() }
-    var showSupportGroup by remember { mutableStateOf(false) }
     val user = FirebaseAuth.getInstance().currentUser
     var reviews by remember(programId) { mutableStateOf<List<ProgramReview>>(emptyList()) }
     var draft by remember(programId) { mutableStateOf("") }
@@ -1979,6 +1978,7 @@ fun TexnoTelekomApp(
 ) {
     val context = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
+    var showSupportGroup by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         listOf("texno_group_chat", "texno_group_profile", "texno_group_chat_v2").forEach { preferenceName ->
             context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE).edit().clear().apply()
