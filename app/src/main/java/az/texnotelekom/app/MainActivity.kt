@@ -1018,6 +1018,7 @@ private data class ProgramReview(
 @Composable
 private fun ProgramReviewsSection(programId: String, programName: String) {
     val db = remember { FirebaseFirestore.getInstance() }
+    var showSupportGroup by remember { mutableStateOf(false) }
     val user = FirebaseAuth.getInstance().currentUser
     var reviews by remember(programId) { mutableStateOf<List<ProgramReview>>(emptyList()) }
     var draft by remember(programId) { mutableStateOf("") }
@@ -4397,6 +4398,8 @@ fun TexnoTelekomApp(
                         if (message.isNotBlank()) Text(message, color = Color(0xFF72D69A), fontSize = 13.sp)
                     }
                 }
+            } else if (showSupportGroup) {
+                SupportGroupScreen(onBack = { showSupportGroup = false; selectedBottomTab = 0 })
             } else if (selectedBottomTab == 3) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().padding(20.dp),
@@ -4760,6 +4763,9 @@ fun TexnoTelekomApp(
                     HomeDesignCard("🎮", "OYUNLAR", Modifier.weight(1f)) { selectedBottomTab = 2; showGames = true; showPrograms = false; showPhoneInfo = false; showPhoneInfoFeed = false; showFeedback = false }
                     HomeDesignCard("💬", "ADMİNLƏ-ƏLAQƏ", Modifier.weight(1f)) { selectedBottomTab = 3; showPrograms = false; showGames = false; showPhoneInfo = false; showPhoneInfoFeed = false; adminEntry = null; showFeedback = true }
                 }
+                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(14.dp))
+                HomeDesignCard("💬", "TEXNO DƏSTƏK QRUPU", Modifier.fillMaxWidth()) { showSupportGroup = true; showFeedback = false }
                 Spacer(Modifier.height(14.dp))
                 Box(Modifier.fillMaxWidth()) {
                     HomeDesignCard("📱", "TELEFON SATIŞI", Modifier.fillMaxWidth()) { showPhoneSales = true }
