@@ -28,6 +28,7 @@ import android.provider.MediaStore
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
 import android.widget.MediaController
 import android.widget.VideoView
 import android.view.TextureView
