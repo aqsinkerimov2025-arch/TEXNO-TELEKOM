@@ -3436,6 +3436,7 @@ fun TexnoTelekomApp(
     val context = LocalContext.current
     val db = remember { FirebaseFirestore.getInstance() }
     var showGroupChat by remember { mutableStateOf(false) }
+    var showJetonWallet by remember { mutableStateOf(false) }
     BackHandler(enabled = showGroupChat) { showGroupChat = false }
     var groupNickname by remember { mutableStateOf(context.getSharedPreferences("texno_group_chat", Context.MODE_PRIVATE).getString("nickname", "") ?: "") }
     var profileNickname by remember { mutableStateOf(groupNickname) }
@@ -5323,6 +5324,11 @@ fun TexnoTelekomApp(
             }
         }
         Column(Modifier.fillMaxSize()) {
+            if (showJetonWallet) {
+                Dialog(onDismissRequest = { showJetonWallet = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    JetonWalletScreen(onBack = { showJetonWallet = false })
+                }
+            }
             if (showStatuses) {
                 Dialog(onDismissRequest = { showStatuses = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     StatusScreen(onBack = { showStatuses = false })
@@ -5998,6 +6004,7 @@ fun TexnoTelekomApp(
                             Text("›", color = Color(0xFFDCE7FF), fontSize = 34.sp)
                         }
                     }
+                    ProfileItem("🪙", "TEXNO-JETON", Color(0xFFFFD45C)) { showJetonWallet = true }
                     ProfileItem("⚡", "Yeniliklər", Color(0xFFFFD21C)) { showPhoneInfo = true }
                     ProfileItem("🛡️", "Təhlükəsizlik Məlumatı", Color(0xFF168BFF)) { showSecurity = true }
                     ProfileItem("💬", "Təklif Qutusu", Color(0xFF00D5C5)) { showFeedback = true }
