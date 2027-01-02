@@ -197,6 +197,123 @@ async function runPush(env) {
 
 
 
+
+function firestoreNumber(value) {
+  if (!value) return 0;
+  return Number(value.integerValue ?? value.doubleValue ?? 0);
+}
+
+function walletDocument(uid, balance, lastDailyDate = "") {
+  return {
+    name: "projects/" + PROJECT_ID + "/databases/(default)/documents/jeton_wallets/" + uid,
+    fields: {
+      uid: { stringValue: uid },
+      balance: { integerValue: String(balance) },
+      last_daily_date: { stringValue: lastDailyDate },
+      updated_at: { timestampValue: new Date().toISOString() }
+    }
+  };
+}
+
+async function beginFirestoreTransaction(accessToken) {
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents:beginTransaction", {
+    method: "POST",
+    headers: { authorization: "Bearer " + accessToken, "content-type": "application/json" },
+    body: JSON.stringify({ options: { readWrite: {} } })
+  });
+  const data = await response.json();
+  if (!response.ok || !data.transaction) throw new Error("Could not begin wallet transaction");
+  return data.transaction;
+}
+
+async function readWalletInTransaction(uid, transaction, accessToken) {
+  const url = "https://firestore.googleapis.com/v1/projects/" + PROJECT_ID +
+    "/databases/(default)/documents/jeton_wallets/" + encodeURIComponent(uid) +
+    "?transaction=" + encodeURIComponent(transaction);
+  const response = await fetch(url, { headers: { authorization: "Bearer " + accessToken } });
+  if (response.status === 404) return null;
+  const data = await response.json();
+  if (!response.ok) throw new Error("Could not read wallet: " + JSON.stringify(data));
+  return data;
+}
+
+async function commitWalletWrites(transaction, writes, accessToken) {
+  const response = await fetch("https://firestore.googleapis.com/v1/projects/" + PROJECT_ID + "/databases/(default)/documents:commit", {
+    method: "POST",
+    headers: { authorization: "Bearer " + accessToken, "content-type": "application/json" },
+    body: JSON.stringify({ transaction, writes })
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error("Wallet transaction failed: " + JSON.stringify(data));
+  return data;
+}
+
+function walletWrite(uid, balance, lastDailyDate, existing) {
+  const update = walletDocument(uid, balance, lastDailyDate);
+  return {
+    update,
+    currentDocument: existing?.updateTime ? { updateTime: existing.updateTime } : { exists: false }
+  };
+}
+
+async function handleJetonAction(env, claims, payload) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT) throw new Error("Missing FIREBASE_SERVICE_ACCOUNT secret");
+  const uid = claims.sub;
+  if (!uid || uid.length > 128) throw new Error("Invalid user");
+  const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
+  const accessToken = await googleAccessToken(serviceAccount);
+
+  if (payload.action === "jeton_balance") {
+    const transaction = await beginFirestoreTransaction(accessToken);
+    const wallet = await readWalletInTransaction(uid, transaction, accessToken);
+    // A read-only transaction is safely ended by committing no writes.
+    await commitWalletWrites(transaction, [], accessToken);
+    return { balance: firestoreNumber(wallet?.fields?.balance), dailyReward: 50 };
+  }
+
+  if (payload.action === "jeton_claim_daily") {
+    const today = new Date().toISOString().slice(0, 10);
+    const transaction = await beginFirestoreTransaction(accessToken);
+    const wallet = await readWalletInTransaction(uid, transaction, accessToken);
+    const fields = wallet?.fields || {};
+    const lastDate = fromValue(fields.last_daily_date);
+    if (lastDate === today) {
+      await commitWalletWrites(transaction, [], accessToken);
+      return { claimed: false, balance: firestoreNumber(fields.balance), message: "Gündəlik 50 jeton artıq götürülüb." };
+    }
+    const balance = firestoreNumber(fields.balance) + 50;
+    const write = walletWrite(uid, balance, today, wallet);
+    await commitWalletWrites(transaction, [write], accessToken);
+    return { claimed: true, balance, added: 50, message: "50 pulsuz jeton balansınıza əlavə edildi." };
+  }
+
+  if (payload.action === "jeton_send_gift") {
+    const recipientUid = typeof payload.recipientUid === "string" ? payload.recipientUid.trim() : "";
+    const giftId = typeof payload.giftId === "string" ? payload.giftId : "";
+    const giftPrices = { heart: 10, rose: 25, rocket: 100, crown: 500 };
+    const cost = giftPrices[giftId];
+    if (!recipientUid || recipientUid.length > 128 || recipientUid === uid || !cost) {
+      throw new Error("Invalid recipient or gift");
+    }
+    const transaction = await beginFirestoreTransaction(accessToken);
+    const sender = await readWalletInTransaction(uid, transaction, accessToken);
+    const recipient = await readWalletInTransaction(recipientUid, transaction, accessToken);
+    const senderBalance = firestoreNumber(sender?.fields?.balance);
+    if (senderBalance < cost) {
+      await commitWalletWrites(transaction, [], accessToken);
+      return { sent: false, balance: senderBalance, message: "Jeton balansı kifayət etmir." };
+    }
+    const recipientBalance = firestoreNumber(recipient?.fields?.balance);
+    const writes = [
+      walletWrite(uid, senderBalance - cost, fromValue(sender?.fields?.last_daily_date), sender),
+      walletWrite(recipientUid, recipientBalance + cost, fromValue(recipient?.fields?.last_daily_date), recipient)
+    ];
+    await commitWalletWrites(transaction, writes, accessToken);
+    return { sent: true, balance: senderBalance - cost, recipientBalance: recipientBalance + cost, spent: cost };
+  }
+  throw new Error("Unknown jeton action");
+}
+
 async function notifyAdminOfPhoneInfoReview(env, claims, reviewId) {
   if (!env.FIREBASE_SERVICE_ACCOUNT) throw new Error("Missing FIREBASE_SERVICE_ACCOUNT secret");
   const serviceAccount = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT);
@@ -303,6 +420,10 @@ export default {
       const payload = await request.json();
       if (typeof payload.idToken !== "string") return new Response("Unauthorized", { status: 401 });
       const claims = await verifyFirebaseIdToken(payload.idToken);
+      if (typeof payload.action === "string" && payload.action.startsWith("jeton_")) {
+        const result = await handleJetonAction(env, claims, payload);
+        return Response.json({ ok: true, ...result });
+      }
       if (payload.action === "notify_phone_info_review") {
         const reviewId = typeof payload.reviewId === "string" ? payload.reviewId.trim() : "";
         if (!reviewId || reviewId.length > 128) return Response.json({ ok: false, error: "Invalid review ID" }, { status: 400 });
